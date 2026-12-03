@@ -7,3 +7,9 @@ __pycache__/
 .DS_Store
 .vscode/
 data/raw/
+data/processed/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
