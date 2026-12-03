@@ -13,6 +13,7 @@ Paper Discovery → Understanding → Semantic Search → Recommendation → Lit
 ## Feature Roadmap
 
 - [x] Page-preserving PDF text ingestion through a local command-line tool
+- [x] Fixed character chunks retaining document, page, and text-offset references
 - [ ] Paper metadata extraction
 - [ ] Paper summarization
 - [ ] Semantic search
@@ -35,8 +36,8 @@ Paper Discovery → Understanding → Semantic Search → Recommendation → Lit
 
 ## Status
 
-Milestone 1 implements local PDF-to-JSON ingestion. Search, model inference,
-summaries, and the web application are future work.
+Milestones 1 and 2 implement local PDF-to-JSON ingestion and traceable text
+chunks. Search, model inference, summaries, and the web application are future work.
 
 This project is being built incrementally as a long-term AI/ML and software engineering project.
 
@@ -71,6 +72,24 @@ Exit codes: **0** = report saved with text on every page; **3** = report saved
 and needs review; **1** = fatal input/output failure; **2** = invalid CLI usage.
 An `ok` status does not certify reading order or scientific accuracy.
 
+## Create Chunks for Future Retrieval
+
+Use the ingestion report from the first milestone:
+
+```bash
+uv run citeflow chunk data/processed/citeflow-demo.json --output data/processed/citeflow-demo-chunks.json --chunk-size 200 --overlap 40
+```
+
+Each chunk is an exact substring of one extracted page and records its document
+ID, physical page number, and character offsets. These small demo windows make
+the boundaries visible. The defaults (1,000 characters, overlap 150) are initial
+baseline settings; their retrieval quality has not been measured. Character
+counts are not model token counts.
+
+Empty/error pages are listed as skipped, and review warnings remain visible.
+The chunk command uses the same exit codes and output-preservation policy as
+ingestion. See the walkthrough before treating a reviewable report as index-ready.
+
 ## Development
 
 The current runtime is Python 3.12 with pypdf. The CLI uses Python's standard
@@ -89,5 +108,7 @@ Raw PDFs and extracted reports are excluded from Git through `.gitignore`.
 
 - [Milestone 1 walkthrough](docs/milestone-1.md): commands, schema, limitations,
   source-inspection exercise, and questions to explain the implementation.
+- [Milestone 2 walkthrough](docs/milestone-2.md): character windows, overlap,
+  exact text offsets, limitations, and learning exercises.
 - [Development and evaluation roadmap](docs/roadmap.md): proposed milestones
   connecting this ingestion foundation to measurable retrieval and cited answers.

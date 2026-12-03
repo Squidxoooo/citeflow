@@ -9,10 +9,12 @@ features. Those are the product vision, not a list of completed capabilities.
 
 Milestone 1 establishes local PDF ingestion: one file becomes inspectable JSON
 with physical page numbers, extracted text, provenance, and extraction flags.
-It does not yet provide semantic search, summarization, recommendations, or RAG.
+Milestone 2 adds fixed character windows with exact source offsets and explicit
+skipped-page reporting. These stages do not yet provide semantic search,
+summarization, recommendations, or RAG.
 
-The sequence below is a proposed implementation plan. Change it when experiments
-or user needs justify a different priority, and record why.
+The remaining sequence below is a proposed implementation plan. Change it when
+experiments or user needs justify a different priority, and record why.
 
 ## Proposed milestones
 
