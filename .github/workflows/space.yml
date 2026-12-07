@@ -1,0 +1,41 @@
+name: Publish to Hugging Face Space
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["space-v*"]
+permissions:
+  contents: read
+concurrency:
+  group: citeflow-public-space
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: vars.HF_SPACE != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install huggingface_hub==0.36.0
+      - name: Upload the app to the configured Docker Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import HfApi
+          readme = Path("README.md")
+          header = "---\ntitle: CiteFlow\nemoji: 📚\ncolorFrom: green\ncolorTo: blue\nsdk: docker\napp_port: 7860\n---\n\n"
+          readme.write_text(header + readme.read_text())
+          HfApi().upload_folder(
+              repo_id=os.environ["HF_SPACE"], repo_type="space", folder_path=".",
+              allow_patterns=["Dockerfile", ".dockerignore", "README.md", "pyproject.toml", "uv.lock",
+                              "src/**", "scripts/fetch_models.py", "frontend/**", "evaluation/**",
+                              "docs/**", "examples/**", "tests/**", "compose.yaml"],
+              commit_message="Deploy CiteFlow " + os.environ["GITHUB_SHA"][:12],
+          )
+          PY
