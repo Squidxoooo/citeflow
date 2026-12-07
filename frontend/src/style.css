@@ -720,3 +720,137 @@ mark {
     animation: none;
   }
 }
+
+.header-actions,
+.theme-switch,
+.upload-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.theme-switch {
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 20px;
+  padding: 6px 9px;
+  gap: 6px;
+}
+.theme-switch span {
+  color: inherit;
+  font-size: 0.84rem;
+}
+.toggle-track {
+  border-radius: 12px;
+  background: #72827f;
+  width: 24px;
+  padding: 3px;
+  display: flex;
+}
+.toggle-track i {
+  border-radius: 50%;
+  background: white;
+  width: 8px;
+  height: 8px;
+}
+[aria-pressed="true"] .toggle-track {
+  background: #3b8a7a;
+  justify-content: flex-end;
+}
+.upload-card {
+  border-top: 3px solid #668d79;
+}
+.upload-top {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.upload-top p,
+.paper-summary > p {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 5px 0;
+}
+.upload-card > small {
+  display: block;
+  color: var(--muted);
+  margin-top: 14px;
+}
+.paper-summary {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
+.paper-summary h3 {
+  font-size: 1.05rem;
+  margin-bottom: 4px;
+}
+.paper-summary ul {
+  padding-left: 22px;
+}
+.paper-summary li {
+  line-height: 1.6;
+  margin: 8px 0;
+}
+.paper-summary .cite {
+  display: inline;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background: #101a20;
+  color: #dae4e5;
+  --ink: #ecf3f1;
+  --muted: #b1c1c5;
+  --teal: #88dac7;
+  --line: #3c4c53;
+  --surface: #1a282f;
+}
+[data-theme="dark"] :is(header, .card, dialog, .retriever select) {
+  background: var(--surface);
+}
+[data-theme="dark"] .shelf {
+  background: #192b2d;
+}
+[data-theme="dark"] .nav {
+  background: #15232b;
+}
+[data-theme="dark"] :is(header span, header a, footer, .switch button) {
+  color: var(--muted);
+}
+[data-theme="dark"] .switch button[aria-pressed="true"] {
+  color: var(--teal);
+}
+[data-theme="dark"] textarea {
+  background: #122127;
+  border-color: #63767a;
+}
+[data-theme="dark"] textarea::placeholder {
+  color: #a6b5b6;
+}
+[data-theme="dark"] .primary {
+  background: #88dac7;
+  color: #0c2a28;
+}
+[data-theme="dark"] .primary:hover:not(:disabled) {
+  background: #b2efde;
+}
+[data-theme="dark"] :is(.icon, .notice) {
+  background: #28413f;
+  color: #deefe8;
+}
+[data-theme="dark"] mark {
+  color: #211e11;
+}
+@media (max-width: 500px) {
+  header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-actions {
+    margin-left: auto;
+    gap: 8px;
+  }
+  header > span {
+    font-size: 0.8rem;
+  }
+}

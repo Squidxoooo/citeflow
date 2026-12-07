@@ -79,6 +79,13 @@ class Library:
             )
             return [p for row in rows for p in Passage.from_report(row["chunks"])]
 
+    def ingestion(self, doc):
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT ingestion FROM citeflow_documents WHERE document_id=%s", (doc,)
+            ).fetchone()
+            return row["ingestion"] if row else None
+
     def page(self, doc, number):
         with self.connect() as db:
             row = db.execute(

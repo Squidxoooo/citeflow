@@ -22,6 +22,7 @@ import {
 import "@fontsource/dm-sans/latin-400.css";
 import "@fontsource/dm-sans/latin-600.css";
 import "@fontsource/source-serif-4/latin-400.css";
+import { ThemeSwitch } from "./ThemeSwitch";
 import "./style.css";
 
 type Doc = {
@@ -52,6 +53,18 @@ type Claim = {
   passage: Passage;
   char_start: number;
   char_end: number;
+};
+type Excerpt = {
+  page_number: number;
+  char_start: number;
+  char_end: number;
+  text: string;
+};
+type Summary = {
+  document_id: string;
+  source_filename: string;
+  excerpts: Excerpt[];
+  warnings: string[];
 };
 type Hit = { passage: Passage; score: number };
 type Results = { claims?: Claim[]; hits?: Hit[]; abstained?: boolean };
@@ -309,6 +322,14 @@ function App() {
     [view, setView] = useState<View | null>(null),
     [status, setStatus] = useState(""),
     [importing, setImporting] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [localPdf, setLocalPdf] = useState("");
+  useEffect(
+    () => () => {
+      if (localPdf) URL.revokeObjectURL(localPdf);
+    },
+    [localPdf],
+  );
   const picker = useRef<HTMLInputElement>(null);
   async function refresh() {
     try {
@@ -347,32 +368,85 @@ function App() {
       setBusy(false);
     }
   }
-  async function upload(file?: File) {
-    if (!file) return;
+  async function summarizeSaved(doc: Doc) {
+    setTab("Research desk");
+    setSummary(null);
+    setLocalPdf("");
+    setStatus("Summarizing " + doc.filename + "…");
     setImporting(true);
-    setStatus("");
+    window.scrollTo(0, 0);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const d = await request<{ inserted: boolean; warnings: string[] }>(
-        "/api/library",
-        { method: "POST", body: form },
+      setSummary(
+        await request<Summary>("/api/library/" + doc.document_id + "/summary"),
       );
-      setStatus(
-        (d.inserted
-          ? "Imported " + file.name
-          : "This PDF is already in the library.") +
-          " " +
-          d.warnings.join(" "),
-      );
-      await refresh();
+      setStatus("");
     } catch (e) {
       setStatus(message(e));
     } finally {
       setImporting(false);
-      if (picker.current) picker.current.value = "";
     }
   }
+  async function upload(file?: File) {
+    if (!file) return;
+    if (picker.current) picker.current.value = "";
+    setTab("Research desk");
+    setSummary(null);
+    setLocalPdf("");
+    if (
+      !file.name.toLowerCase().endsWith(".pdf") ||
+      file.size > 8 * 1024 * 1024
+    ) {
+      setStatus("Choose a PDF file of up to 8 MiB.");
+      return;
+    }
+    setImporting(true);
+    setStatus("Reading " + file.name + "…");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const init = { method: "POST", body: form };
+      if (uploads) {
+        const saved = await request<{ document_id: string; inserted: boolean }>(
+          "/api/library",
+          init,
+        );
+        await refresh();
+        setStatus("Preparing the summary…");
+        const result = await request<Summary>(
+          "/api/library/" + saved.document_id + "/summary",
+        );
+        setSummary(result);
+        setStatus(
+          saved.inserted
+            ? "Added to your paper library."
+            : "This paper is already in your library.",
+        );
+      } else {
+        setSummary(await request<Summary>("/api/summarize", init));
+        setStatus("This upload was processed temporarily.");
+      }
+      setLocalPdf(URL.createObjectURL(file));
+    } catch (e) {
+      setStatus(message(e));
+    } finally {
+      setImporting(false);
+    }
+  }
+  const summaryPaper = docs.find((d) => d.document_id === summary?.document_id);
+  const uploadButton = (
+    <button
+      className="primary"
+      disabled={!loaded || importing}
+      onClick={() => picker.current?.click()}
+    >
+      {importing ? (
+        <LoaderCircle size={17} className="spin" />
+      ) : (
+        <Upload size={17} />
+      )}
+      Upload &amp; summarize
+    </button>
+  );
   function inspect(p: Passage, start: number, end: number) {
     const doc = docs.find((d) => d.document_id === p.document_id);
     if (doc) setView({ doc, number: p.page_number, start, end });
@@ -415,18 +489,29 @@ function App() {
         </div>
       </aside>
       <main>
+        <input
+          hidden
+          aria-label="Upload PDF"
+          ref={picker}
+          type="file"
+          accept="application/pdf,.pdf"
+          onChange={(e) => void upload(e.target.files?.[0])}
+        />
         <header>
           <span>
             <FolderOpen size={17} /> Workspace <ChevronRight size={14} />{" "}
             <strong>{tab}</strong>
           </span>
-          <a
-            href="https://github.com/Squidxoooo/citeflow"
-            target="_blank"
-            rel="noreferrer"
-          >
-            GitHub <ExternalLink size={14} />
-          </a>
+          <div className="header-actions">
+            <ThemeSwitch />
+            <a
+              href="https://github.com/Squidxoooo/citeflow"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub <ExternalLink size={14} />
+            </a>
+          </div>
         </header>
         <div className="content">
           {libraryError && (
@@ -440,12 +525,92 @@ function App() {
               <div className="intro">
                 <h1>Research desk</h1>
                 <p>
-                  Ask questions across papers and trace each answer to the
-                  source.
+                  Summarize a PDF or ask a question across your paper library.
                 </p>
               </div>
               <div className="desk">
                 <div>
+                  <section
+                    className="card upload-card"
+                    aria-labelledby="upload-title"
+                  >
+                    <div className="upload-top">
+                      <div>
+                        <h2 id="upload-title">Summarize a paper</h2>
+                        <p>
+                          Get a short overview with links to the source pages.
+                        </p>
+                      </div>
+                      {uploadButton}
+                    </div>
+                    <small>
+                      PDF · Up to 8 MiB
+                      {loaded &&
+                        (uploads
+                          ? " · Saved to this workspace library"
+                          : " · Temporary upload")}
+                    </small>
+                    {status && (
+                      <p className="upload-status" role="status">
+                        {status}
+                      </p>
+                    )}
+                    {summary && (
+                      <div aria-live="polite" className="paper-summary">
+                        <h3>{summary.source_filename}</h3>
+                        {summary.excerpts.length ? (
+                          <>
+                            <p>Selected sentences from the paper</p>
+                            <ul>
+                              {summary.excerpts.map((e) => (
+                                <li key={e.page_number + "-" + e.char_start}>
+                                  {e.text}{" "}
+                                  {summaryPaper ? (
+                                    <button
+                                      className="cite"
+                                      onClick={() =>
+                                        setView({
+                                          doc: summaryPaper,
+                                          number: e.page_number,
+                                          start: e.char_start,
+                                          end: e.char_end,
+                                        })
+                                      }
+                                    >
+                                      Page {e.page_number}
+                                    </button>
+                                  ) : (
+                                    localPdf && (
+                                      <a
+                                        className="cite"
+                                        href={
+                                          localPdf + "#page=" + e.page_number
+                                        }
+                                        target="_blank"
+                                        rel="noreferrer"
+                                      >
+                                        Page {e.page_number}
+                                      </a>
+                                    )
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        ) : (
+                          <p>
+                            No usable sentences were found. Try a PDF with
+                            selectable body text.
+                          </p>
+                        )}
+                        {summary.warnings.map((w) => (
+                          <p className="muted" key={w}>
+                            {w}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </section>
                   <section className="card composer">
                     <div className="switch" aria-label="Research mode">
                       {(["ask", "search"] as const).map((m) => (
@@ -658,26 +823,7 @@ function App() {
                   {loaded && !uploads && "The public collection is read-only."}
                 </p>
               </div>
-              {uploads && (
-                <>
-                  <input
-                    hidden
-                    ref={picker}
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    onChange={(e) => void upload(e.target.files?.[0])}
-                  />
-                  <button
-                    className="primary"
-                    disabled={importing}
-                    onClick={() => picker.current?.click()}
-                  >
-                    <Upload size={16} />
-                    {importing ? "Importing…" : "Import PDF"}
-                  </button>
-                </>
-              )}
-              {status && <p role="status">{status}</p>}
+              {uploadButton}
               <div className="library-grid">
                 {docs.map((d) => (
                   <article className="card library-item" key={d.document_id}>
@@ -696,6 +842,13 @@ function App() {
                     ))}
                     <button
                       className="text-btn"
+                      disabled={importing}
+                      onClick={() => void summarizeSaved(d)}
+                    >
+                      Summarize paper
+                    </button>
+                    <button
+                      className="text-btn"
                       onClick={() => setView({ doc: d, number: 1 })}
                     >
                       Read paper <ChevronRight size={15} />
@@ -708,7 +861,7 @@ function App() {
           {tab === "Evaluation" && <Evaluation />}
         </div>
         <footer>
-          <span>CiteFlow</span>
+          <a href="/citeflow-field-guide.pdf" target="_blank" rel="noreferrer">How CiteFlow works (PDF)</a>
           <span>
             <a href="https://joss.theoj.org/" target="_blank" rel="noreferrer">
               Demo papers from JOSS

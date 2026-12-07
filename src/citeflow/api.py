@@ -4,7 +4,7 @@ import json
 import os
 import shutil
 import tempfile
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 from pathlib import Path
 from threading import Lock
@@ -15,10 +15,11 @@ from pydantic import BaseModel, Field, field_validator
 
 from citeflow.answer import answer
 from citeflow.chunking import ChunkingError
-from citeflow.ingest import IngestionError
+from citeflow.ingest import IngestionError, ingest_pdf
 from citeflow.models import FlanReader, MiniLM
 from citeflow.retrieval import Index, Method
 from citeflow.store import Library
+from citeflow.summary import summarize
 
 
 class Query(BaseModel):
@@ -77,7 +78,8 @@ def create_app():
     def documents():
         return {"documents": library.documents(), "uploads_enabled": uploads}
 
-    def upload(file: UploadFile):
+    @contextmanager
+    def uploaded_pdf(file: UploadFile):
         filename = Path((file.filename or "").replace("\\", "/")).name
         if not filename.lower().endswith(".pdf"):
             raise HTTPException(422, "Choose a PDF file.")
@@ -88,9 +90,25 @@ def create_app():
             with path.open("wb") as target:
                 shutil.copyfileobj(file.file, target)
             try:
-                return library.import_pdf(path)
+                yield path
             except (IngestionError, ChunkingError) as exc:
                 raise HTTPException(422, str(exc)) from exc
+
+    def upload(file: UploadFile):
+        with uploaded_pdf(file) as path:
+            return library.import_pdf(path)
+
+    @app.post("/api/summarize")
+    def temporary_summary(file: UploadFile):
+        with uploaded_pdf(file) as path:
+            return summarize(ingest_pdf(path))
+
+    @app.get("/api/library/{doc}/summary")
+    def saved_summary(doc: str):
+        report = library.ingestion(doc)
+        if report is None:
+            raise HTTPException(404, "Paper unavailable.")
+        return summarize(report)
 
     def read_only():
         raise HTTPException(403, "This public library is read-only.")

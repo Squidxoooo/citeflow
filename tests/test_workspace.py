@@ -72,3 +72,21 @@ def test_import_search_cite_and_reopen(database, make_pdf, monkeypatch):
         original = client.get(f"/api/library/{saved['document_id']}/pdf").content
         assert hashlib.sha256(original).hexdigest() == saved["document_id"]
         assert client.post("/api/library", files={"file": ("x.pdf", b"x")}).status_code == 403
+
+        before = client.get("/api/library").json()
+        sample = make_pdf(
+            ["We compare two topic extraction methods.", "The diverse summary covers both topics."]
+        )
+        response = client.post(
+            "/api/summarize", files={"file": ("sample.pdf", sample.read_bytes())}
+        )
+        assert response.status_code == 200
+        summary = response.json()
+        assert {e["page_number"] for e in summary["excerpts"]} == {1, 2}
+        assert client.get("/api/library").json() == before
+        stored = client.get(f"/api/library/{saved['document_id']}/summary").json()
+        assert stored["excerpts"][0]["text"] == "The unique provenance sentinel is heliotrope."
+        assert client.get("/api/library/unknown/summary").status_code == 404
+        assert (
+            client.post("/api/summarize", files={"file": ("missing.txt", b"x")}).status_code == 422
+        )

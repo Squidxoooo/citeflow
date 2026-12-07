@@ -18,6 +18,12 @@ Open [the research desk](http://localhost:7860) or [interactive API documentatio
 
 The local Paper library accepts PDFs up to 8 MiB. PostgreSQL retains the original bytes, page text, parser provenance and chunk reports in a named volume across restarts. `docker compose down` stops the app and preserves that volume. The public-host configuration uses a read-only collection. [Public deployment instructions](docs/deployment.md)
 
+## Summarize a paper and learn the pipeline
+
+Choose **Upload & summarize** on the research desk. The app selects up to three representative sentences from the PDF and links each one to its physical page. A writable workspace also saves the paper for search and QA. In a read-only collection, a temporary upload gets a summary without adding a document to the shared database. A saved paper can be summarized again from the library. The header includes a persistent dark-mode switch.
+
+[Download Inside CiteFlow, the applied AI field guide (PDF)](frontend/public/citeflow-field-guide.pdf) · [Editable print source](docs/field-guide.html)
+
 ## What happens to a question
 
 | Stage | Implementation | What you can inspect |
