@@ -13,3 +13,5 @@ data/processed/
 *.egg-info/
 build/
 dist/
+models/
+frontend/node_modules/

@@ -1,0 +1,775 @@
+{
+  "split": "test",
+  "questions": 13,
+  "answerable": 10,
+  "unanswerable": 3,
+  "papers": 5,
+  "passages": 31,
+  "host": "x86_64",
+  "python": "3.12.14",
+  "build_ms": 1855.6586299999935,
+  "labels_sha256": "9ae0a1442efe19bc9a2ba5ddf63cae5adf661755957f89caa5d54612a6d5fcdc",
+  "retrieval": {
+    "bm25": {
+      "recall_at_5": 1,
+      "mrr_at_5": 0.9,
+      "median_ms": 0.09959700003037142
+    },
+    "dense": {
+      "recall_at_5": 1,
+      "mrr_at_5": 0.9,
+      "median_ms": 4.860634000010577
+    },
+    "hybrid": {
+      "recall_at_5": 1,
+      "mrr_at_5": 0.9,
+      "median_ms": 4.48541799994473
+    }
+  },
+  "answer": {
+    "token_f1": 0.3333333333333333,
+    "citation_overlap_precision": 0.5714285714285714,
+    "correct_abstentions": 3,
+    "answered_positives": 7,
+    "median_ms": 618.5473120000324
+  },
+  "records": [
+    {
+      "id": "q8",
+      "question": "What was corner.py called previously?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "756cb6497d1f54c563488726d9132ca61c7a7eb68ed66d60f1d755e9cfaa3fba"
+          ],
+          "ms": 0.10718099997575337
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "6ddb35e5db84935177c1b5872819de0e255fa6f5c746247248b953a68a230c62"
+          ],
+          "ms": 13.19037300004311
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "756cb6497d1f54c563488726d9132ca61c7a7eb68ed66d60f1d755e9cfaa3fba"
+          ],
+          "ms": 9.543248999989373
+        }
+      },
+      "f1": [
+        0.3333333333333333
+      ],
+      "claims": [
+        {
+          "text": "“Corner.py on Github.”",
+          "chunk_id": "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+          "paper": "corner.pdf",
+          "page": 1,
+          "start": 1245,
+          "end": 1267
+        }
+      ],
+      "citation_overlap": [
+        false
+      ],
+      "answer_ms": 382.90768100000605,
+      "answerable": true
+    },
+    {
+      "id": "q9",
+      "question": "Which plotting library underlies the scatterplot matrix?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "5d7280b08f789036033b6baf9374dbf50868b94717983ea2ecc1f98ce45048d8"
+          ],
+          "ms": 0.0878750000765649
+        },
+        "dense": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "756cb6497d1f54c563488726d9132ca61c7a7eb68ed66d60f1d755e9cfaa3fba"
+          ],
+          "ms": 37.36386000002767
+        },
+        "hybrid": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c"
+          ],
+          "ms": 4.288889000008567
+        }
+      },
+      "f1": [
+        0
+      ],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 683.9126209999904,
+      "answerable": true
+    },
+    {
+      "id": "q10",
+      "question": "What relationship can the projections in corner reveal?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1"
+          ],
+          "ms": 0.10090900002523995
+        },
+        "dense": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25"
+          ],
+          "ms": 3.829135999922073
+        },
+        "hybrid": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "865148b11b57fd57d9a481bc7156b9409948173fd59cae6580f9d3f0dd71b4c5",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3"
+          ],
+          "ms": 4.74268999994365
+        }
+      },
+      "f1": [
+        1.0
+      ],
+      "claims": [
+        {
+          "text": "covariances",
+          "chunk_id": "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+          "paper": "corner.pdf",
+          "page": 1,
+          "start": 542,
+          "end": 553
+        }
+      ],
+      "citation_overlap": [
+        true
+      ],
+      "answer_ms": 271.6568319999624,
+      "answerable": true
+    },
+    {
+      "id": "q11",
+      "question": "How does emcee persist a chain between runs?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "2e9198269523e6fdfa8a2f17e30afbff5292710db79b7398b55faa5937a7b911",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "f26753e74dfd4e0007f22d932b1d9a9473c4463f1fc10b1816b67aa3baf31bcf"
+          ],
+          "ms": 0.09959700003037142
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "dd89e2cfc6f925af99e4281e7f08d94f2f5616cc867c78d9e8ea466f7087e8a7"
+          ],
+          "ms": 5.509408999955667
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "2e9198269523e6fdfa8a2f17e30afbff5292710db79b7398b55faa5937a7b911",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee",
+            "dd89e2cfc6f925af99e4281e7f08d94f2f5616cc867c78d9e8ea466f7087e8a7"
+          ],
+          "ms": 5.449766999959138
+        }
+      },
+      "f1": [
+        0.5
+      ],
+      "claims": [
+        {
+          "text": "emcee saves its results in memory (as in the\noriginal implementation), but it now also includes a HDFBackend class that serializes the\nchain to disk using",
+          "chunk_id": "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+          "paper": "emcee.pdf",
+          "page": 1,
+          "start": 3080,
+          "end": 3234
+        }
+      ],
+      "citation_overlap": [
+        true
+      ],
+      "answer_ms": 1068.649769999979,
+      "answerable": true
+    },
+    {
+      "id": "q12",
+      "question": "Which domain was emcee originally published in?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "f26753e74dfd4e0007f22d932b1d9a9473c4463f1fc10b1816b67aa3baf31bcf"
+          ],
+          "ms": 0.08382800001527357
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba"
+          ],
+          "ms": 3.9755810000769998
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3"
+          ],
+          "ms": 3.388699999959499
+        }
+      },
+      "f1": [
+        0.0
+      ],
+      "claims": [
+        {
+          "text": "affine-invariant “stretch move”",
+          "chunk_id": "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+          "paper": "emcee.pdf",
+          "page": 1,
+          "start": 3379,
+          "end": 3410
+        }
+      ],
+      "citation_overlap": [
+        false
+      ],
+      "answer_ms": 515.0472480000872,
+      "answerable": true
+    },
+    {
+      "id": "q13",
+      "question": "Which library inspired the kernel density proposal?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "c4c46b262b3988819efdc5be8f79814b0dde84fb2775fceec0d902a1ada7c53c",
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "5d7280b08f789036033b6baf9374dbf50868b94717983ea2ecc1f98ce45048d8",
+            "f562b250aab1b61ce1660e07a2612df235d5dc7d0e5f57e3fc999415fab1145d"
+          ],
+          "ms": 0.08787499996287806
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "c4c46b262b3988819efdc5be8f79814b0dde84fb2775fceec0d902a1ada7c53c",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "f562b250aab1b61ce1660e07a2612df235d5dc7d0e5f57e3fc999415fab1145d",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee"
+          ],
+          "ms": 3.9052889999311446
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "c4c46b262b3988819efdc5be8f79814b0dde84fb2775fceec0d902a1ada7c53c",
+            "f562b250aab1b61ce1660e07a2612df235d5dc7d0e5f57e3fc999415fab1145d",
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d"
+          ],
+          "ms": 3.66162099999201
+        }
+      },
+      "f1": [
+        1.0
+      ],
+      "claims": [
+        {
+          "text": "kombine",
+          "chunk_id": "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+          "paper": "emcee.pdf",
+          "page": 2,
+          "start": 194,
+          "end": 201
+        }
+      ],
+      "citation_overlap": [
+        true
+      ],
+      "answer_ms": 467.4551310000652,
+      "answerable": true
+    },
+    {
+      "id": "q14",
+      "question": "What on-disk format holds groups of inference datasets in ArviZ?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "1369b43afcb305bd927f6caae31182d9e4898f3176ba7476724aadeb56c83dc3",
+            "5d7280b08f789036033b6baf9374dbf50868b94717983ea2ecc1f98ce45048d8",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd"
+          ],
+          "ms": 0.11755100001664687
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1",
+            "8c8909b671a9ef70bdc5ae93f89fbafc513324f4e486709f9e063fe4c777d19b",
+            "048ef33ee618c3eed6341ca9bceb436651682b3d88af7a3922d60a99940f6dde"
+          ],
+          "ms": 5.719773000009809
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "048ef33ee618c3eed6341ca9bceb436651682b3d88af7a3922d60a99940f6dde",
+            "8c8909b671a9ef70bdc5ae93f89fbafc513324f4e486709f9e063fe4c777d19b"
+          ],
+          "ms": 5.301339000084226
+        }
+      },
+      "f1": [
+        0.0
+      ],
+      "claims": [
+        {
+          "text": "xarray (Hoyer & Hamman, 2017)",
+          "chunk_id": "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+          "paper": "arviz.pdf",
+          "page": 2,
+          "start": 353,
+          "end": 382
+        }
+      ],
+      "citation_overlap": [
+        false
+      ],
+      "answer_ms": 655.799477999949,
+      "answerable": true
+    },
+    {
+      "id": "q15",
+      "question": "Which data structure implements ArviZ's serialization functionality?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "756cb6497d1f54c563488726d9132ca61c7a7eb68ed66d60f1d755e9cfaa3fba",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd"
+          ],
+          "ms": 0.07899799993538181
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "8c8909b671a9ef70bdc5ae93f89fbafc513324f4e486709f9e063fe4c777d19b",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1"
+          ],
+          "ms": 4.727060999925925
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "756cb6497d1f54c563488726d9132ca61c7a7eb68ed66d60f1d755e9cfaa3fba",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1"
+          ],
+          "ms": 4.48541799994473
+        }
+      },
+      "f1": [
+        0
+      ],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 618.5473120000324,
+      "answerable": true
+    },
+    {
+      "id": "q16",
+      "question": "How are emcee and corner different in their use of Monte Carlo samples?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            2,
+            1
+          ],
+          "chunk_ids": [
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "dd89e2cfc6f925af99e4281e7f08d94f2f5616cc867c78d9e8ea466f7087e8a7",
+            "2ac35287fc61787871d00e9ac7d523291b2de8477860545d514bf5c4e3b7f1d1",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c"
+          ],
+          "ms": 0.1116100000899678
+        },
+        "dense": {
+          "ranks": [
+            1,
+            4
+          ],
+          "chunk_ids": [
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec"
+          ],
+          "ms": 5.240276999984417
+        },
+        "hybrid": {
+          "ranks": [
+            1,
+            2
+          ],
+          "chunk_ids": [
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "2e9198269523e6fdfa8a2f17e30afbff5292710db79b7398b55faa5937a7b911",
+            "f26753e74dfd4e0007f22d932b1d9a9473c4463f1fc10b1816b67aa3baf31bcf"
+          ],
+          "ms": 3.5458859999835113
+        }
+      },
+      "f1": [
+        0,
+        0
+      ],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 2370.8394899999803,
+      "answerable": true
+    },
+    {
+      "id": "q17",
+      "question": "What disk storage do emcee and ArviZ use for their results?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1,
+            2
+          ],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "8c8909b671a9ef70bdc5ae93f89fbafc513324f4e486709f9e063fe4c777d19b",
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1"
+          ],
+          "ms": 0.21500499997273437
+        },
+        "dense": {
+          "ranks": [
+            1,
+            2
+          ],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d"
+          ],
+          "ms": 3.831618000049275
+        },
+        "hybrid": {
+          "ranks": [
+            1,
+            2
+          ],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "8c8909b671a9ef70bdc5ae93f89fbafc513324f4e486709f9e063fe4c777d19b",
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a"
+          ],
+          "ms": 3.55155099998683
+        }
+      },
+      "f1": [
+        1.0,
+        0
+      ],
+      "claims": [
+        {
+          "text": "h5py",
+          "chunk_id": "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+          "paper": "emcee.pdf",
+          "page": 1,
+          "start": 3235,
+          "end": 3239
+        }
+      ],
+      "citation_overlap": [
+        true
+      ],
+      "answer_ms": 848.1121539999776,
+      "answerable": true
+    },
+    {
+      "id": "q18",
+      "question": "What GPU power consumption is reported for running emcee?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [],
+          "chunk_ids": [
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "8c8909b671a9ef70bdc5ae93f89fbafc513324f4e486709f9e063fe4c777d19b",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "f26753e74dfd4e0007f22d932b1d9a9473c4463f1fc10b1816b67aa3baf31bcf"
+          ],
+          "ms": 0.14201700003013684
+        },
+        "dense": {
+          "ranks": [],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "f26753e74dfd4e0007f22d932b1d9a9473c4463f1fc10b1816b67aa3baf31bcf"
+          ],
+          "ms": 4.860634000010577
+        },
+        "hybrid": {
+          "ranks": [],
+          "chunk_ids": [
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "f26753e74dfd4e0007f22d932b1d9a9473c4463f1fc10b1816b67aa3baf31bcf"
+          ],
+          "ms": 4.5418160000281205
+        }
+      },
+      "f1": [],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 504.69826999994893,
+      "answerable": false
+    },
+    {
+      "id": "q19",
+      "question": "Which optimizer trained GPT-4 and at what learning rate?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "df0d76b4c26fe9bd3b130102e3ff4b65b8857f47c13583eb66e922270e816b50",
+            "5d7280b08f789036033b6baf9374dbf50868b94717983ea2ecc1f98ce45048d8",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "048ef33ee618c3eed6341ca9bceb436651682b3d88af7a3922d60a99940f6dde"
+          ],
+          "ms": 0.09284399993703119
+        },
+        "dense": {
+          "ranks": [],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "228775eb95c3fd714598aa81ab0e4aee8ca43ae4d32a3d7436f04ae25bf2bd1c",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee",
+            "6ddb35e5db84935177c1b5872819de0e255fa6f5c746247248b953a68a230c62"
+          ],
+          "ms": 5.148425000015777
+        },
+        "hybrid": {
+          "ranks": [],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "228775eb95c3fd714598aa81ab0e4aee8ca43ae4d32a3d7436f04ae25bf2bd1c",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "6ddb35e5db84935177c1b5872819de0e255fa6f5c746247248b953a68a230c62",
+            "048ef33ee618c3eed6341ca9bceb436651682b3d88af7a3922d60a99940f6dde"
+          ],
+          "ms": 4.997591999995166
+        }
+      },
+      "f1": [],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 729.9597429999949,
+      "answerable": false
+    },
+    {
+      "id": "q20",
+      "question": "How many patients took part in the randomized clinical trial?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [],
+          "chunk_ids": [
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a"
+          ],
+          "ms": 0.09842500003287569
+        },
+        "dense": {
+          "ranks": [],
+          "chunk_ids": [
+            "048ef33ee618c3eed6341ca9bceb436651682b3d88af7a3922d60a99940f6dde",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "2e9198269523e6fdfa8a2f17e30afbff5292710db79b7398b55faa5937a7b911",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "5d7280b08f789036033b6baf9374dbf50868b94717983ea2ecc1f98ce45048d8"
+          ],
+          "ms": 4.3543140000110725
+        },
+        "hybrid": {
+          "ranks": [],
+          "chunk_ids": [
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "5d7280b08f789036033b6baf9374dbf50868b94717983ea2ecc1f98ce45048d8",
+            "752b1c40488e7a3176ad05ef1c96dc672ffef9f743a88709ca8a2800e075a5ad",
+            "048ef33ee618c3eed6341ca9bceb436651682b3d88af7a3922d60a99940f6dde",
+            "794c964c6abe93afc855a154b380bbe723ffcbb7166e8145d8c09906f92ceaa1"
+          ],
+          "ms": 4.40608099995643
+        }
+      },
+      "f1": [],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 468.90607499994985,
+      "answerable": false
+    }
+  ]
+}
