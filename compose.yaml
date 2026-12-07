@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: citeflow
+      POSTGRES_DB: citeflow
+      POSTGRES_PASSWORD: citeflow_local
+    volumes:
+      - papers:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citeflow -d citeflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://citeflow:citeflow_local@db:5432/citeflow
+      CITEFLOW_UPLOADS: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:7860:7860"
+volumes:
+  papers:
