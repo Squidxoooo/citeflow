@@ -1,6 +1,10 @@
 # CiteFlow roadmap
 
-## Vision and current scope
+## Current implementation
+
+Milestones 1–7 below are implemented on the research-workspace branch. The [README](../README.md) covers the runnable app, sample results and local setup. The [experiment log](system-guide.md) explains what retrieval and reader evaluation showed. Public hosting requires a connected Docker Space and an external PostgreSQL database. The broader discovery features from the original vision remain possible future projects.
+
+## Original milestone plan
 
 The repository's original README describes a research workspace for discovery,
 understanding, semantic search, recommendations, and literature exploration. It
@@ -13,8 +17,7 @@ Milestone 2 adds fixed character windows with exact source offsets and explicit
 skipped-page reporting. These stages do not yet provide semantic search,
 summarization, recommendations, or RAG.
 
-The remaining sequence below is a proposed implementation plan. Change it when
-experiments or user needs justify a different priority, and record why.
+The table records the original proposed sequence and evidence goals.
 
 ## Proposed milestones
 
