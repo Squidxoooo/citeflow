@@ -37,3 +37,10 @@ jobs:
           node-version: '22'
       - run: npm ci && npm run build
         working-directory: frontend
+      - name: Exercise the non-root Docker image
+        run: |
+          docker compose up --build -d
+          curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 http://localhost:7860/api/health
+          curl --fail --silent --show-error http://localhost:7860/api/ask \
+            -H 'Content-Type: application/json' -d '{"question":"Which outlier detector does the hdbscan library support?"}' \
+            | python -c 'import json, sys; assert json.load(sys.stdin)["claims"][0]["text"] == "GLOSH"'

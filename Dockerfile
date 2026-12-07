@@ -28,7 +28,7 @@ RUN --mount=type=secret,id=ca_bundle,target=/etc/ssl/certs/ca-certificates.crt \
 COPY evaluation ./evaluation
 COPY --from=models /app/models ./models
 COPY --from=web /web/dist ./frontend/dist
-RUN useradd --create-home --uid 1000 citeflow
+RUN chmod -R a+rX evaluation frontend/dist && useradd --create-home --uid 1000 citeflow
 USER citeflow
 EXPOSE 7860
 CMD ["uvicorn", "citeflow.api:app", "--host", "0.0.0.0", "--port", "7860"]
