@@ -61,6 +61,36 @@ def load_ingestion_report(source: Path) -> dict[str, Any]:
     return report
 
 
+def page_windows(document_id: str, number: int, text: str, chunk_size=1000, overlap=150):
+    """Yield the same page-local windows for stored reports and transient text."""
+    if chunk_size < 1 or not 0 <= overlap < chunk_size:
+        raise ChunkingError("Invalid page window size or overlap.")
+    start = 0
+    while start < len(text):
+        end = min(start + chunk_size, len(text))
+        passage = text[start:end]
+        if passage.strip():
+            # A JSON list makes the ID fields unambiguous. Including content
+            # prevents an edited passage from reusing an old chunk identity.
+            identity = json.dumps(
+                ["fixed_character_windows_v1", document_id, number, start, end, passage],
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            yield {
+                "chunk_id": hashlib.sha256(identity.encode("utf-8")).hexdigest(),
+                "document_id": document_id,
+                "page_number": number,
+                "char_start": start,
+                "char_end": end,
+                "text": passage,
+            }
+        # Stop at the page end instead of emitting a redundant final window.
+        if end == len(text):
+            break
+        start = end - overlap
+
+
 def chunk_document(
     report: dict[str, Any], *, chunk_size: int = 1000, overlap: int = 150
 ) -> dict[str, Any]:
@@ -85,33 +115,7 @@ def chunk_document(
             skipped_pages.append({"page_number": number, "status": page["status"]})
             continue
         text = page["text"]
-        start = 0
-        while start < len(text):
-            end = min(start + chunk_size, len(text))
-            passage = text[start:end]
-            if passage.strip():
-                # A JSON list makes the ID fields unambiguous. Including content
-                # prevents an edited passage from reusing an old chunk identity.
-                identity = json.dumps(
-                    ["fixed_character_windows_v1", document_id, number, start, end, passage],
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                )
-                chunks.append(
-                    {
-                        "chunk_id": hashlib.sha256(identity.encode("utf-8")).hexdigest(),
-                        "document_id": document_id,
-                        "page_number": number,
-                        "char_start": start,
-                        "char_end": end,
-                        "text": passage,
-                    }
-                )
-            # Stop at the page end instead of emitting a redundant final window.
-            if end == len(text):
-                break
-            start = end - overlap
-
+        chunks.extend(page_windows(document_id, number, text, chunk_size, overlap))
     if not chunks:
         raise ChunkingError("No usable text is available to chunk. Review the ingestion report.")
     if skipped_pages:

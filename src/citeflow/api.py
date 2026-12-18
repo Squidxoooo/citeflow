@@ -11,19 +11,53 @@ from threading import Lock
 
 from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
-from citeflow.chunking import ChunkingError
+from citeflow.chunking import ChunkingError, page_windows
 from citeflow.ingest import IngestionError, ingest_pdf
 from citeflow.models import FlanReader, MiniLM
-from citeflow.retrieval import Index, Method
+from citeflow.retrieval import Index, Method, Passage
 from citeflow.store import Library
 from citeflow.summary import summarize
 
+MAX_PAGES = 500
+MAX_TEXT = 500_000
+
+
+class TemporaryPaper(BaseModel):
+    """Only the current tab holds the extracted pages between requests."""
+
+    filename: str = Field(min_length=1, max_length=255)
+    pages: list[str] = Field(min_length=1, max_length=MAX_PAGES)
+
+    @field_validator("pages")
+    @classmethod
+    def limit_text(cls, pages):
+        if sum(map(len, pages)) > MAX_TEXT or not any(p.strip() for p in pages):
+            raise ValueError("Provide up to 500,000 characters of selectable text.")
+        return pages
+
+    def passages(self):
+        return [
+            Passage(source_filename=self.filename, **window)
+            for number, text in enumerate(self.pages, start=1)
+            for window in page_windows("temporary", number, text)
+        ]
+
 
 class Query(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    temporary: TemporaryPaper | None = None
+
+    @model_validator(mode="after")
+    def validate_scope(self):
+        if self.document_id is not None and self.temporary is not None:
+            raise ValueError("Choose a saved paper or a temporary upload.")
+        return self
+
     question: str = Field(min_length=1, max_length=500)
     method: Method = "hybrid"
     k: int = Field(default=5, ge=1, le=10)
@@ -64,14 +98,26 @@ def create_app():
 
     app = FastAPI(title="CiteFlow", version="1.0", lifespan=lifespan)
 
-    def index():
+    def index(query: Query):
         nonlocal cached, encoder, signature
         with lock:
-            ids = tuple(d["document_id"] for d in library.documents())
-            if ids != signature:
-                if encoder is None and ids:
+            if query.temporary is not None:
+                # Never insert a visitor's text or embeddings into the shared cache.
+                passages = query.temporary.passages()
+                if encoder is None:
                     encoder = MiniLM()
-                cached = Index(library.passages(ids), encoder)
+                return Index(passages, encoder)
+            if query.document_id is not None:
+                ids = (query.document_id,)
+            else:
+                ids = tuple(d["document_id"] for d in library.documents())
+            if ids != signature:
+                passages = library.passages(ids)
+                if query.document_id is not None and not passages:
+                    raise HTTPException(404, "Paper unavailable.")
+                if encoder is None and passages:
+                    encoder = MiniLM()
+                cached = Index(passages, encoder)
                 signature = ids
             return cached
 
@@ -107,9 +153,19 @@ def create_app():
             return library.import_pdf(path)
 
     @app.post("/api/summarize")
-    def temporary_summary(file: UploadFile):
+    def temporary_summary(file: UploadFile, response: Response, include_pages: bool = False):
+        response.headers["Cache-Control"] = "no-store"
         with uploaded_pdf(file) as path:
-            return summarize(ingest_pdf(path))
+            report = ingest_pdf(path)
+            pages = [page["text"] for page in report["pages"]]
+            if len(pages) > MAX_PAGES or sum(map(len, pages)) > MAX_TEXT:
+                raise HTTPException(
+                    413, "Use a shorter PDF (up to 500 pages and 500,000 characters)."
+                )
+            result = summarize(report)
+            if include_pages:
+                result["pages"] = pages
+            return result
 
     @app.get("/api/library/{doc}/summary")
     def saved_summary(doc: str):
@@ -138,14 +194,17 @@ def create_app():
         return Response(content, media_type="application/pdf")
 
     @app.post("/api/search")
-    def search(query: Query):
-        return {"hits": [asdict(h) for h in index().search(query.question, query.method, query.k)]}
+    def search(query: Query, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        hits = index(query).search(query.question, query.method, query.k)
+        return {"hits": [asdict(h) for h in hits]}
 
     @app.post("/api/ask")
-    def ask(query: Query):
+    def ask(query: Query, response: Response):
         nonlocal reader
+        response.headers["Cache-Control"] = "no-store"
         with generation:
-            idx = index()
+            idx = index(query)
             if reader is None and idx.passages:
                 reader = FlanReader()
             claims = answer(idx, reader, query.question, query.method, query.k)

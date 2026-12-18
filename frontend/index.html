@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#172635" />
+    <meta name="theme-color" content="#faf9f7" />
     <script>
       let theme = matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
@@ -14,7 +14,12 @@
       } catch {}
       document.documentElement.dataset.theme = theme;
     </script>
-    <title>CiteFlow · Research workspace</title>
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <meta
+      name="description"
+      content="Summarize a research PDF, ask questions, and follow citations back to the original page."
+    />
+    <title>CiteFlow · Research paper reader</title>
   </head>
   <body style="margin: 0">
     <div id="root"></div>

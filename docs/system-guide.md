@@ -48,7 +48,7 @@ The output is a collection of short cited claims. It supports inspecting evidenc
 
 ```mermaid
 flowchart LR
-    UI[React desk] --> API[FastAPI]
+    UI[React reader] --> API[FastAPI]
     PDF[PDF] --> Parse[Pages and chunks] --> DB[(PostgreSQL)]
     DB --> Index[BM25 and MiniLM / FAISS]
     API --> Index
@@ -58,7 +58,9 @@ flowchart LR
     Page --> DB
 ```
 
-The React client submits a question, method and k to `/api/search` or `/api/ask`. A citation opens the extracted physical page via `/api/library/{id}/pages/{number}`. JavaScript normally slices UTF-16 code units. Converting the page with `Array.from` preserves the Python code-point offset convention for characters outside the basic multilingual plane. The original PDF is accessible beside the highlight. Local Compose enables imports. The public configuration builds an in-memory read-only library from pinned PDFs at startup and processes questions on the host. It reuses the same ingestion, chunking and retrieval code as the PostgreSQL stack. [Web client](../frontend/src/main.tsx) · [API](../src/citeflow/api.py)
+The React client submits a question, method and k to `/api/search` or `/api/ask`. A saved-paper citation opens the extracted physical page via `/api/library/{id}/pages/{number}`. JavaScript normally slices UTF-16 code units. Converting the page with `Array.from` preserves the Python code-point offset convention for characters outside the basic multilingual plane. The original PDF is accessible beside the highlight. Local Compose enables imports. The public configuration builds an in-memory read-only library from pinned PDFs at startup and processes questions on the host. It reuses the same ingestion, chunking and retrieval code as the PostgreSQL stack. [Web client](../frontend/src/main.tsx) · [API](../src/citeflow/api.py)
+
+Queries without a scope search the library. A saved paper adds its `document_id`, which restricts indexing to one document. For temporary uploads, `POST /api/summarize?include_pages=true` returns the summary and full extracted page strings. The browser submits `temporary` with a filename and a list of pages. The API rejects mixed scopes. Transient text uses the same page windows as saved documents and a request-local index. Its page links use the tab’s own page text and PDF object URL. A temporary citation refers to the submitted text and does not authenticate a file in the shared collection.
 
 ## 8. Interpreting the experiment
 
@@ -70,4 +72,4 @@ On the 10 held-out answerable questions, all three retrievers achieved Recall@5 
 
 ## 9. Summarize an uploaded paper
 
-The research desk selects up to three original sentences using TF-IDF sentence vectors and a diversity penalty. This path is independent of question answering. The [applied AI field guide](../frontend/public/citeflow-field-guide.pdf) works through the scoring calculation, traces an actual page citation and includes a hands-on experiment for evaluating summaries. A temporary upload to a read-only collection is processed separately from the saved library.
+The reader selects up to three original sentences using TF-IDF sentence vectors and a diversity penalty. This path is independent of question answering. The [applied AI field guide](../frontend/public/citeflow-field-guide.pdf) works through the scoring calculation, traces an actual page citation and includes a hands-on experiment for evaluating summaries. A temporary upload to a read-only collection is processed separately from the saved library.

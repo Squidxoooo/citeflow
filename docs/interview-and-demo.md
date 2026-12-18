@@ -2,11 +2,11 @@
 
 ## A first session at the keyboard
 
-1. Start the app with the README quickstart. Select **Search passages**, choose **BM25 lexical** and search for `GLOSH`. Predict the most useful hit before inspecting its PDF. Say what information came from the file and what the search algorithm computed.
-2. Switch to **Ask a question** and ask “Which outlier detector does the hdbscan library support?” Open the citation. Find GLOSH on physical page 1 and verify the highlighted substring. Explain why the paper name alone would be inadequate evidence.
+1. Start the app with the README quickstart. Open **Library**, select **Search**, expand **Advanced**, choose **BM25 · words only** and search for `GLOSH`. Predict the most useful hit before inspecting its PDF. Say what information came from the file and what the search algorithm computed.
+2. Switch to **Ask** and ask “Which outlier detector does the hdbscan library support?” Open the citation. Find GLOSH on physical page 1 and verify the highlighted substring. Explain why the paper name alone would be inadequate evidence.
 3. Ask “What do UMAP and hdbscan offer for dimensionality reduction and grouping data?” Identify the separate claim from each paper. Explain how the algorithm chooses evidence from different documents.
 4. Ask “Which optimizer trained GPT-4 and at what learning rate?” Explain the abstention using the contents of the library.
-5. Use the Evaluation tab. Find q12 in the individual predictions. Run the same question through search and ask. Distinguish a retrieval error from a reader error using the gold anchor and the returned quote.
+5. Use the Evaluation link in the footer. Find q12 in the individual predictions. Run the same question through search and ask. Distinguish a retrieval error from a reader error using the gold anchor and the returned quote.
 
 ## Interview practice
 
@@ -29,11 +29,11 @@
 
 ## A three-minute demonstration
 
-**0:00–0:25.** Open the desk and introduce the problem. “I want a reader to be able to check which page supports a cross-paper answer.” Show the five-paper source library and its open-access attribution.
+**0:00–0:25.** Open the library and introduce the problem. “I want a reader to be able to check which page supports a cross-paper answer.” Show the five-paper source library and its open-access attribution.
 
 **0:25–1:05.** Run the outlier-detector example. Open its citation, highlight the exact phrase and open the original PDF. Briefly explain document hash, physical page and Unicode offsets. This is a development example chosen to demonstrate the data flow.
 
-**1:05–1:40.** Run the UMAP/hdbscan comparison, then switch to Search passages for the same question. Point out where the retriever stops and generation begins.
+**1:05–1:40.** Run the UMAP/hdbscan comparison, then switch to Search for the same question. Point out where the retriever stops and generation begins.
 
 **1:40–2:25.** Show the held-out table. Explain the tie on retrieval, the smaller answer F1, and one incorrect generated quote. Mention that 3/3 unanswerable questions is a small sample.
 

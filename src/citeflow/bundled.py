@@ -49,7 +49,7 @@ class BundledLibrary:
         return self._documents
 
     def passages(self, ids):
-        return [passage for doc in ids for passage in self._passages[doc]]
+        return [passage for doc in ids for passage in self._passages.get(doc, ())]
 
     def ingestion(self, doc):
         return self._reports.get(doc)
