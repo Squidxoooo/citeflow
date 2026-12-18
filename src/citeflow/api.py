@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from citeflow.answer import answer
+from citeflow.bundled import BundledLibrary
 from citeflow.chunking import ChunkingError
 from citeflow.ingest import IngestionError, ingest_pdf
 from citeflow.models import FlanReader, MiniLM
@@ -44,15 +45,21 @@ def create_app():
     encoder = None
     reader = None
     library = None
-    uploads = os.getenv("CITEFLOW_UPLOADS", "0") == "1"
+    mode = os.getenv("CITEFLOW_LIBRARY", "postgres")
+    if mode not in {"postgres", "bundled"}:
+        raise ValueError("CITEFLOW_LIBRARY must be postgres or bundled")
+    uploads = mode == "postgres" and os.getenv("CITEFLOW_UPLOADS", "0") == "1"
 
     @asynccontextmanager
     async def lifespan(app):
         nonlocal library
-        library = Library(os.environ["DATABASE_URL"])
-        library.initialize()
-        if os.getenv("CITEFLOW_SEED", "1") == "1":
-            library.seed(evaluation)
+        if mode == "bundled":
+            library = BundledLibrary(evaluation)
+        else:
+            library = Library(os.environ["DATABASE_URL"])
+            library.initialize()
+            if os.getenv("CITEFLOW_SEED", "1") == "1":
+                library.seed(evaluation)
         yield
 
     app = FastAPI(title="CiteFlow", version="1.0", lifespan=lifespan)
@@ -70,8 +77,9 @@ def create_app():
 
     @app.get("/api/health")
     def health():
-        with library.connect() as db:
-            db.execute("SELECT 1")
+        if mode == "postgres":
+            with library.connect() as db:
+                db.execute("SELECT 1")
         return {"status": "ok"}
 
     @app.get("/api/library")

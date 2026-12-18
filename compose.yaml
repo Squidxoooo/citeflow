@@ -15,6 +15,7 @@ services:
   app:
     build: .
     environment:
+      CITEFLOW_LIBRARY: postgres
       DATABASE_URL: postgresql://citeflow:citeflow_local@db:5432/citeflow
       CITEFLOW_UPLOADS: "1"
     depends_on:
