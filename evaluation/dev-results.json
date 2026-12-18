@@ -1,0 +1,453 @@
+{
+  "split": "dev",
+  "questions": 7,
+  "answerable": 5,
+  "unanswerable": 2,
+  "papers": 5,
+  "passages": 31,
+  "host": "x86_64",
+  "python": "3.12.14",
+  "build_ms": 1892.7095799999734,
+  "labels_sha256": "9ae0a1442efe19bc9a2ba5ddf63cae5adf661755957f89caa5d54612a6d5fcdc",
+  "retrieval": {
+    "bm25": {
+      "recall_at_5": 1,
+      "mrr_at_5": 0.7666666666666666,
+      "median_ms": 0.10294300000168732
+    },
+    "dense": {
+      "recall_at_5": 1,
+      "mrr_at_5": 0.7,
+      "median_ms": 5.252722000022914
+    },
+    "hybrid": {
+      "recall_at_5": 1,
+      "mrr_at_5": 0.9,
+      "median_ms": 4.335120000007464
+    }
+  },
+  "answer": {
+    "token_f1": 0.5863636363636364,
+    "citation_overlap_precision": 0.6666666666666666,
+    "correct_abstentions": 2,
+    "answered_positives": 5,
+    "median_ms": 395.13120599997364
+  },
+  "records": [
+    {
+      "id": "q1",
+      "question": "How does HDBSCAN decide between clusters across epsilon values?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c"
+          ],
+          "ms": 0.7457099999896855
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "f562b250aab1b61ce1660e07a2612df235d5dc7d0e5f57e3fc999415fab1145d",
+            "f62f2726daad555ed16ac5e63e949e5b23e0c26f95722a1a150762133ea371c9"
+          ],
+          "ms": 6.604429999981676
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "f562b250aab1b61ce1660e07a2612df235d5dc7d0e5f57e3fc999415fab1145d"
+          ],
+          "ms": 4.335120000007464
+        }
+      },
+      "f1": [
+        0.5
+      ],
+      "claims": [
+        {
+          "text": "a clustering that gives the best\nstability over epsilon",
+          "chunk_id": "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+          "paper": "hdbscan.pdf",
+          "page": 1,
+          "start": 593,
+          "end": 648
+        }
+      ],
+      "citation_overlap": [
+        true
+      ],
+      "answer_ms": 387.98398599999473,
+      "answerable": true
+    },
+    {
+      "id": "q2",
+      "question": "Which outlier detector does the hdbscan library support?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "5d7280b08f789036033b6baf9374dbf50868b94717983ea2ecc1f98ce45048d8",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee"
+          ],
+          "ms": 0.08482999999159802
+        },
+        "dense": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd"
+          ],
+          "ms": 8.253283999977157
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee",
+            "18ae330c0abfbd5fdf4ec15b0627e95a2b655bbaebcc49738f97f59acded133c",
+            "f562b250aab1b61ce1660e07a2612df235d5dc7d0e5f57e3fc999415fab1145d"
+          ],
+          "ms": 3.714032999994288
+        }
+      },
+      "f1": [
+        1.0
+      ],
+      "claims": [
+        {
+          "text": "GLOSH",
+          "chunk_id": "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+          "paper": "hdbscan.pdf",
+          "page": 1,
+          "start": 895,
+          "end": 900
+        }
+      ],
+      "citation_overlap": [
+        true
+      ],
+      "answer_ms": 208.54015100002243,
+      "answerable": true
+    },
+    {
+      "id": "q3",
+      "question": "Where can UMAP project new observations?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "8c8909b671a9ef70bdc5ae93f89fbafc513324f4e486709f9e063fe4c777d19b"
+          ],
+          "ms": 0.05886000002419678
+        },
+        "dense": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee",
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25"
+          ],
+          "ms": 3.5382629999958226
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d"
+          ],
+          "ms": 2.6442650000149115
+        }
+      },
+      "f1": [
+        1.0
+      ],
+      "claims": [
+        {
+          "text": "a pretrained embedding space",
+          "chunk_id": "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+          "paper": "umap.pdf",
+          "page": 1,
+          "start": 1307,
+          "end": 1335
+        }
+      ],
+      "citation_overlap": [
+        true
+      ],
+      "answer_ms": 397.0042859999694,
+      "answerable": true
+    },
+    {
+      "id": "q4",
+      "question": "Which Python estimator interface does UMAP support?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d"
+          ],
+          "ms": 0.0819040000124005
+        },
+        "dense": {
+          "ranks": [
+            2
+          ],
+          "chunk_ids": [
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d"
+          ],
+          "ms": 3.9987480000149844
+        },
+        "hybrid": {
+          "ranks": [
+            1
+          ],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d"
+          ],
+          "ms": 5.054518999997981
+        }
+      },
+      "f1": [
+        0.0
+      ],
+      "claims": [
+        {
+          "text": "a number of useful features",
+          "chunk_id": "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+          "paper": "umap.pdf",
+          "page": 1,
+          "start": 1113,
+          "end": 1140
+        }
+      ],
+      "citation_overlap": [
+        false
+      ],
+      "answer_ms": 407.01121500001136,
+      "answerable": true
+    },
+    {
+      "id": "q5",
+      "question": "What do UMAP and hdbscan offer for dimensionality reduction and grouping data?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [
+            3,
+            4
+          ],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120"
+          ],
+          "ms": 0.10294300000168732
+        },
+        "dense": {
+          "ranks": [
+            5,
+            2
+          ],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee",
+            "cd05afae6acd63aa9a7e7b65e7bd9650b212ea67b49884829e521c0b0679c120",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3"
+          ],
+          "ms": 5.252722000022914
+        },
+        "hybrid": {
+          "ranks": [
+            3,
+            2
+          ],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "ec5f7fffb121c7096726f24337f1c49c3598c546c07f9b8f9cf7c0fe9062d7ee"
+          ],
+          "ms": 4.620234000014989
+        }
+      },
+      "f1": [
+        0.5,
+        0.36363636363636365
+      ],
+      "claims": [
+        {
+          "text": "a dimension reduction",
+          "chunk_id": "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+          "paper": "umap.pdf",
+          "page": 1,
+          "start": 728,
+          "end": 749
+        },
+        {
+          "text": "This allows HDBSCAN to find clusters of varying densities (unlike\nDBSCAN), and be more robust to parameter selection",
+          "chunk_id": "b0a7e96df38d63868bc3bbb0cda7ab2b78ab36bdc0648662178b29e0972dfb83",
+          "paper": "hdbscan.pdf",
+          "page": 1,
+          "start": 650,
+          "end": 766
+        }
+      ],
+      "citation_overlap": [
+        false,
+        true
+      ],
+      "answer_ms": 1638.5154980000038,
+      "answerable": true
+    },
+    {
+      "id": "q6",
+      "question": "How much RAM does UMAP use for a million observations?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "756cb6497d1f54c563488726d9132ca61c7a7eb68ed66d60f1d755e9cfaa3fba",
+            "2e9198269523e6fdfa8a2f17e30afbff5292710db79b7398b55faa5937a7b911"
+          ],
+          "ms": 0.1443910000489268
+        },
+        "dense": {
+          "ranks": [],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "f562b250aab1b61ce1660e07a2612df235d5dc7d0e5f57e3fc999415fab1145d",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee"
+          ],
+          "ms": 8.43924500003368
+        },
+        "hybrid": {
+          "ranks": [],
+          "chunk_ids": [
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "7cd487f762b54a6c4f553dfb77bc660a6a49701c87cb56b25717bdb402cb8d25",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "756cb6497d1f54c563488726d9132ca61c7a7eb68ed66d60f1d755e9cfaa3fba"
+          ],
+          "ms": 5.851726999992479
+        }
+      },
+      "f1": [],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 308.3378489999973,
+      "answerable": false
+    },
+    {
+      "id": "q7",
+      "question": "Who won the men's 100 metre sprint in Athens in 2004?",
+      "retrieval": {
+        "bm25": {
+          "ranks": [],
+          "chunk_ids": [
+            "390fc79c8deaef576f5d9babda1e270103a282cbd4fd020dd40e7c2815e3f46a",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "df0d76b4c26fe9bd3b130102e3ff4b65b8857f47c13583eb66e922270e816b50",
+            "048ef33ee618c3eed6341ca9bceb436651682b3d88af7a3922d60a99940f6dde",
+            "2e9198269523e6fdfa8a2f17e30afbff5292710db79b7398b55faa5937a7b911"
+          ],
+          "ms": 0.11497600002030595
+        },
+        "dense": {
+          "ranks": [],
+          "chunk_ids": [
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "b683f2821208868e15d02a233c9b9909084810f039f8c450da945e99958d40c3",
+            "b4129da864cdf153229dfa828b46c5843d79be8aa1d94fe6e2ebcc3e5022a0ec",
+            "9a26c95c483a3857e6943ddf7c6ecf213797b4e766a40175432eea7390c080ba",
+            "2eea4f58651436b5dabb98b8c8991534bc8b632ac0242bb14197e881448870ee"
+          ],
+          "ms": 4.500149000023157
+        },
+        "hybrid": {
+          "ranks": [],
+          "chunk_ids": [
+            "da31f4cf9a2606b5c52b2ec2a4fa0335ccdcac1293179969e8058a32d1f87bfd",
+            "dd578cbbe9c8b5bd739cf1d5efd2ef589e872af04c69e1a8505c5a1b08e9b02d",
+            "2e9198269523e6fdfa8a2f17e30afbff5292710db79b7398b55faa5937a7b911",
+            "33023575d5273172f49438f9ff000ed844ccc883260c15f70ef4eb20253342bd",
+            "df0d76b4c26fe9bd3b130102e3ff4b65b8857f47c13583eb66e922270e816b50"
+          ],
+          "ms": 4.107020999981614
+        }
+      },
+      "f1": [],
+      "claims": [],
+      "citation_overlap": [],
+      "answer_ms": 395.13120599997364,
+      "answerable": false
+    }
+  ]
+}

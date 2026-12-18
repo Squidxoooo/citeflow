@@ -1,0 +1,245 @@
+[
+  {
+    "id": "q1",
+    "split": "dev",
+    "question": "How does HDBSCAN decide between clusters across epsilon values?",
+    "evidence": [
+      {
+        "paper": "hdbscan",
+        "page": 1,
+        "quote": "best\nstability over epsilon",
+        "answer": "stability over epsilon"
+      }
+    ]
+  },
+  {
+    "id": "q2",
+    "split": "dev",
+    "question": "Which outlier detector does the hdbscan library support?",
+    "evidence": [
+      {
+        "paper": "hdbscan",
+        "page": 1,
+        "quote": "GLOSH outlier detection",
+        "answer": "GLOSH"
+      }
+    ]
+  },
+  {
+    "id": "q3",
+    "split": "dev",
+    "question": "Where can UMAP project new observations?",
+    "evidence": [
+      {
+        "paper": "umap",
+        "page": 1,
+        "quote": "transform new unseen data into a pretrained embedding space",
+        "answer": "a pretrained embedding space"
+      }
+    ]
+  },
+  {
+    "id": "q4",
+    "split": "dev",
+    "question": "Which Python estimator interface does UMAP support?",
+    "evidence": [
+      {
+        "paper": "umap",
+        "page": 1,
+        "quote": "scikit-learn compatible API",
+        "answer": "scikit-learn"
+      }
+    ]
+  },
+  {
+    "id": "q5",
+    "split": "dev",
+    "question": "What do UMAP and hdbscan offer for dimensionality reduction and grouping data?",
+    "evidence": [
+      {
+        "paper": "umap",
+        "page": 1,
+        "quote": "general non-linear\ndimension reduction",
+        "answer": "general non-linear dimension reduction"
+      },
+      {
+        "paper": "hdbscan",
+        "page": 1,
+        "quote": "find clusters of varying densities",
+        "answer": "clusters of varying densities"
+      }
+    ]
+  },
+  {
+    "id": "q6",
+    "split": "dev",
+    "question": "How much RAM does UMAP use for a million observations?",
+    "evidence": []
+  },
+  {
+    "id": "q7",
+    "split": "dev",
+    "question": "Who won the men's 100 metre sprint in Athens in 2004?",
+    "evidence": []
+  },
+  {
+    "id": "q8",
+    "split": "test",
+    "question": "What was corner.py called previously?",
+    "evidence": [
+      {
+        "paper": "corner",
+        "page": 1,
+        "quote": "previous name triangle.py",
+        "answer": "triangle.py"
+      }
+    ]
+  },
+  {
+    "id": "q9",
+    "split": "test",
+    "question": "Which plotting library underlies the scatterplot matrix?",
+    "evidence": [
+      {
+        "paper": "corner",
+        "page": 1,
+        "quote": "uses matplotlib",
+        "answer": "matplotlib"
+      }
+    ]
+  },
+  {
+    "id": "q10",
+    "split": "test",
+    "question": "What relationship can the projections in corner reveal?",
+    "evidence": [
+      {
+        "paper": "corner",
+        "page": 1,
+        "quote": "reveal covariances",
+        "answer": "covariances"
+      }
+    ]
+  },
+  {
+    "id": "q11",
+    "split": "test",
+    "question": "How does emcee persist a chain between runs?",
+    "evidence": [
+      {
+        "paper": "emcee",
+        "page": 1,
+        "quote": "HDFBackend class that serializes the\nchain to disk using h5py",
+        "answer": "HDFBackend class that serializes the chain to disk using h5py"
+      }
+    ]
+  },
+  {
+    "id": "q12",
+    "split": "test",
+    "question": "Which domain was emcee originally published in?",
+    "evidence": [
+      {
+        "paper": "emcee",
+        "page": 1,
+        "quote": "in astrophysics where it was originally published",
+        "answer": "astrophysics"
+      }
+    ]
+  },
+  {
+    "id": "q13",
+    "split": "test",
+    "question": "Which library inspired the kernel density proposal?",
+    "evidence": [
+      {
+        "paper": "emcee",
+        "page": 2,
+        "quote": "implementation in the kombine library",
+        "answer": "kombine"
+      }
+    ]
+  },
+  {
+    "id": "q14",
+    "split": "test",
+    "question": "What on-disk format holds groups of inference datasets in ArviZ?",
+    "evidence": [
+      {
+        "paper": "arviz",
+        "page": 2,
+        "quote": "using netCDF4",
+        "answer": "netCDF4"
+      }
+    ]
+  },
+  {
+    "id": "q15",
+    "split": "test",
+    "question": "Which data structure implements ArviZ's serialization functionality?",
+    "evidence": [
+      {
+        "paper": "arviz",
+        "page": 2,
+        "quote": "InferenceData class",
+        "answer": "InferenceData"
+      }
+    ]
+  },
+  {
+    "id": "q16",
+    "split": "test",
+    "question": "How are emcee and corner different in their use of Monte Carlo samples?",
+    "evidence": [
+      {
+        "paper": "emcee",
+        "page": 1,
+        "quote": "affine-invariant ensemble samplers",
+        "answer": "affine-invariant ensemble samplers"
+      },
+      {
+        "paper": "corner",
+        "page": 1,
+        "quote": "display the results of Markov Chain Monte Carlo simulations",
+        "answer": "display the results of Markov Chain Monte Carlo simulations"
+      }
+    ]
+  },
+  {
+    "id": "q17",
+    "split": "test",
+    "question": "What disk storage do emcee and ArviZ use for their results?",
+    "evidence": [
+      {
+        "paper": "emcee",
+        "page": 1,
+        "quote": "chain to disk using h5py",
+        "answer": "h5py"
+      },
+      {
+        "paper": "arviz",
+        "page": 2,
+        "quote": "using netCDF4",
+        "answer": "netCDF4"
+      }
+    ]
+  },
+  {
+    "id": "q18",
+    "split": "test",
+    "question": "What GPU power consumption is reported for running emcee?",
+    "evidence": []
+  },
+  {
+    "id": "q19",
+    "split": "test",
+    "question": "Which optimizer trained GPT-4 and at what learning rate?",
+    "evidence": []
+  },
+  {
+    "id": "q20",
+    "split": "test",
+    "question": "How many patients took part in the randomized clinical trial?",
+    "evidence": []
+  }
+]

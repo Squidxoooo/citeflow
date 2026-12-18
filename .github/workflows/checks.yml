@@ -1,0 +1,56 @@
+name: Check CiteFlow
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: citeflow_ci
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 12
+    env:
+      CITEFLOW_TEST_DATABASE_URL: postgresql://postgres:citeflow_ci@localhost:5432/postgres
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install uv==0.13.9
+      - run: uv sync --locked
+      - uses: actions/cache@v4
+        with:
+          path: models
+          key: cpu-models-${{ hashFiles('scripts/fetch_models.py') }}
+      - run: uv run python scripts/fetch_models.py
+      - run: uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - name: Exercise the non-root Docker image
+        run: |
+          docker compose up --build --wait --wait-timeout 120
+          python scripts/smoke_demo.py
+      - name: Exercise the standalone public image without a database
+        run: |
+          image=$(docker compose images -q app)
+          docker compose down
+          docker run --detach --name demo -p 127.0.0.1:7860:7860 "$image"
+          trap 'docker logs demo; docker rm -f demo' EXIT
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:7860/api/health
+          curl -fsS http://127.0.0.1:7860/ | grep -q 'id="root"'
+          curl -fsS http://127.0.0.1:7860/api/library | python -c '
+          import json, sys
+          result = json.load(sys.stdin)
+          assert result["uploads_enabled"] is False and len(result["documents"]) == 5'
+          python scripts/smoke_demo.py
