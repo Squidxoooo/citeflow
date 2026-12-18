@@ -59,7 +59,7 @@ def contains(p, label):
     )
 
 
-def evaluate(split):
+def evaluate(split, *, neighbors=False):
     passages, pages = corpus()
     questions = [
         q for q in json.loads((ROOT / "questions.json").read_text()) if q["split"] == split
@@ -88,7 +88,7 @@ def evaluate(split):
                 "ms": ms,
             }
         start = time.perf_counter()
-        claims = answer(index, reader, q["question"])
+        claims = answer(index, reader, q["question"], neighbors=neighbors)
         duration = (time.perf_counter() - start) * 1000
         supported = []
         for c in claims:
@@ -174,8 +174,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--neighbors", action="store_true", help="Try adjacent sentences on dev")
     args = parser.parse_args()
-    report = evaluate(args.split)
+    if args.neighbors and args.split != "dev":
+        parser.error("Use development questions for this experiment")
+    if args.neighbors and args.output and args.output.exists():
+        parser.error("Choose a new output path to preserve the baseline")
+    report = evaluate(args.split, neighbors=args.neighbors)
+    if args.neighbors:
+        report["reader_context"] = "adjacent_sentences"
     if args.output:
         args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps({k: v for k, v in report.items() if k != "records"}, indent=2))

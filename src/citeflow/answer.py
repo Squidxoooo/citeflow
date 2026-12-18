@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from citeflow.reader_contexts import reader_contexts
 from citeflow.retrieval import Index, Method, Passage, tokens
 
 
@@ -29,7 +30,9 @@ def locate(text: str, prediction: str):
     return re.search(r"(?<!\w)" + r"\s+".join(map(re.escape, parts)) + r"(?!\w)", text, re.I)
 
 
-def answer(index: Index, reader, question: str, method: Method = "hybrid", k: int = 5):
+def answer(
+    index: Index, reader, question: str, method: Method = "hybrid", k: int = 5, *, neighbors=False
+):
     hits = index.search(question, method, k)
     if not hits:
         return []
@@ -50,13 +53,8 @@ def answer(index: Index, reader, question: str, method: Method = "hybrid", k: in
         p = hit.passage
         if named and p.document_id not in named:
             continue
-        for sentence in re.split(
-            r"(?<=[.!?])\s+(?=[A-Z])|\n-\n|\nSummary\n|\nReferences\n|\n• ", p.text
-        ):
-            if len(sentence.split()) >= 5 and (
-                sentence[-1:] in ".!?)" or len(sentence.split()) > 12
-            ):
-                candidates.append((p, sentence))
+        for context in reader_contexts(p.text, neighbors=neighbors):
+            candidates.append((p, context))
     if not candidates:
         return []
     vectors = index.encoder.encode([question, *(s for _, s in candidates)])
