@@ -17,7 +17,7 @@ Run from the project root. Use a different port if 7861 is occupied.
 ```sh
 docker build -t citeflow-demo .
 docker run --rm -d --name citeflow-demo -p 127.0.0.1:7861:7860 citeflow-demo
-curl -fsS --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:7861/api/health
+curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:7861/api/health
 python scripts/smoke_demo.py http://127.0.0.1:7861
 docker stop citeflow-demo
 ```
