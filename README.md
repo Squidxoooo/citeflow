@@ -6,6 +6,10 @@ CiteFlow is a research-paper workspace that answers questions with inspectable P
 
 [See the reader](docs/images/reader.png) · [Read the interview and demo guide](docs/interview-and-demo.md)
 
+## Host the public beta
+
+[Deploy the Docker app to Render](https://render.com/deploy?repo=https://github.com/Squidxoooo/citeflow) using the included free web service configuration. Confirm the plan and workspace usage limits before approving. The service sleeps after inactivity. The first request can take longer while it wakes up. [Hosting and verification](docs/deployment.md)
+
 ## Try it locally
 
 From this checkout, start Docker Compose. The first build downloads the pinned dependencies and about 116 MiB of model files.

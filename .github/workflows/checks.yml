@@ -45,7 +45,7 @@ jobs:
         run: |
           image=$(docker compose images -q app)
           docker compose down
-          docker run --detach --name demo -p 127.0.0.1:7860:7860 "$image"
+          docker run --detach --name demo -e CITEFLOW_LOW_MEMORY=1 -e OMP_NUM_THREADS=1 -e MALLOC_ARENA_MAX=2 -e TOKENIZERS_PARALLELISM=false -p 127.0.0.1:7860:7860 "$image"
           trap 'docker logs demo; docker rm -f demo' EXIT
           curl -fsS --retry 20 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:7860/api/health
           curl -fsS http://127.0.0.1:7860/ | grep -q 'id="root"'

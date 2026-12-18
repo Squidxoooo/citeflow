@@ -4,7 +4,19 @@
 
 From the repository root run `docker compose up --build -d`. Open `http://localhost:7860`. Use `docker compose logs app` for startup progress. The app seeds missing demonstration PDFs into PostgreSQL and loads the CPU models on demand. The first query builds the in-memory indexes. Subsequent queries reuse them until the collection changes. The image includes the two pinned models, static frontend and licensed corpus. The default Compose password is for the isolated local database. Compose exposes the app only on loopback.
 
-## Public demo on Hugging Face Spaces
+## Public beta on Render
+
+[Open the Render deployment](https://render.com/deploy?repo=https://github.com/Squidxoooo/citeflow). Check that the proposed service uses the Free plan. The [blueprint](../render.yaml) describes one Docker web service with a bundled, read-only library, a health check and low-memory inference. It requires no separate database, persistent disk or API token. Review the [free tier limits](https://render.com/docs/free) before enabling a public service. The instance sleeps after 15 idle minutes. A free instance is suitable for an occasional demo. Test your expected load before relying on it for sustained traffic.
+
+Check the service URL after the build. Run `python scripts/smoke_demo.py https://YOUR-SERVICE.onrender.com` to verify a real answer and its highlighted page. Try a non-sensitive PDF in the reader, inspect a citation, and verify that the shared Library still contains only the five samples.
+
+### Memory and reproducibility
+
+In a local CPU check, a single test process started the bundled app, asked the sample question and then summarized and queried the ArviZ and HDBSCAN uploads. Peak resident memory was about 338 MiB with the blueprint settings, compared with 472 MiB in the original configuration. These figures describe a small sequential workload. They do not guarantee memory use on larger PDFs or under concurrent traffic.
+
+The default and low-memory configurations returned identical claims on the 13 held-out questions when rerun on the same host. Both had token F1 of 0.320. One answer (q8) differed from the earlier saved run shown in Evaluation (0.333). Use the saved file as a record of that run. To compare on a new host, run `uv run python evaluation/run.py --split test --output /tmp/default.json` and repeat with `CITEFLOW_LOW_MEMORY=1` and a different output path.
+
+## Temporary uploads and sample papers
 
 The standalone Docker image runs in `bundled` mode. It verifies the five PDFs against the SHA-256 manifest and builds the page and passage records in memory on startup. The same API serves search, citations, summaries and source PDFs. Visitors can summarize, ask about and search their temporary PDF. Only the five bundled papers appear in the shared library. Use public, non-sensitive sample papers when demonstrating this feature. Each upload is sent to the server. The temporary working copy is deleted after processing. The browser holds the extracted pages and sends their text with subsequent queries. Temporary inputs are limited to 8 MiB, 500 pages and 500,000 extracted characters. Each query rebuilds its own index, so longer papers take more time.
 
@@ -22,7 +34,9 @@ python scripts/smoke_demo.py http://127.0.0.1:7861
 docker stop citeflow-demo
 ```
 
-### Publish the verified revision
+### Alternative hosting on Hugging Face Spaces
+
+[Hugging Face requires a paid plan to create Docker Spaces](https://huggingface.co/docs/hub/spaces-overview). CPU Basic has no additional hourly charge. GitHub skips this optional publish job when the Space ID is unset.
 
 1. Create a Docker Space and choose CPU hardware. Set the audience you intend to serve. Keep the default port 7860 and the image's `CITEFLOW_LIBRARY=bundled`. Leave database credentials unset. A sleeping Space may need time to start.
 2. Create a Hugging Face token with write access restricted to this Space. In [GitHub Actions settings](https://github.com/Squidxoooo/citeflow/settings/secrets/actions), store it as the repository secret `HF_TOKEN`. Set the repository **variable** `HF_SPACE` to the Space ID, for example `owner/citeflow`. Never commit the token.
@@ -37,6 +51,7 @@ Use the README's uv and frontend build commands. Set `CITEFLOW_LIBRARY=bundled` 
 
 | Setting | Meaning |
 | --- | --- |
+| CITEFLOW_LOW_MEMORY | Set to 1 for on-demand inference buffers, smaller embedding batches and serialized heavy requests on small CPU hosts. |
 | CITEFLOW_LIBRARY | postgres for native runs and Compose, bundled in the standalone Docker image |
 | DATABASE_URL | PostgreSQL connection string, required only in postgres mode |
 | CITEFLOW_MODELS | Directory containing minilm/ and flan-t5-small/. Default models/ |

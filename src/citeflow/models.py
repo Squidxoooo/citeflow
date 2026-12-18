@@ -8,10 +8,18 @@ import onnxruntime as ort
 from tokenizers import Tokenizer
 
 
+def low_memory():
+    return os.getenv("CITEFLOW_LOW_MEMORY") == "1"
+
+
 def _session(path):
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     options.inter_op_num_threads = 1
+    if low_memory():
+        # Release temporary inference buffers between requests on small CPU hosts.
+        options.enable_cpu_mem_arena = False
+        options.enable_mem_pattern = False
     return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
 
 
@@ -26,11 +34,12 @@ class MiniLM:
         self.tokenizer.enable_truncation(max_length=256)
         self.tokenizer.enable_padding()
         self.session = _session(root / "model.onnx")
+        self.batch_size = 4 if low_memory() else 16
 
     def encode(self, texts: list[str]) -> np.ndarray:
         batches = []
-        for start in range(0, len(texts), 16):
-            records = self.tokenizer.encode_batch(texts[start : start + 16])
+        for start in range(0, len(texts), self.batch_size):
+            records = self.tokenizer.encode_batch(texts[start : start + self.batch_size])
             mask = np.array([r.attention_mask for r in records], dtype=np.int64)
             data = {
                 "input_ids": np.array([r.ids for r in records], dtype=np.int64),
