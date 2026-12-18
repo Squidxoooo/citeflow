@@ -4,7 +4,7 @@ import json
 import os
 import shutil
 import tempfile
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, contextmanager, nullcontext
 from dataclasses import asdict
 from pathlib import Path
 from threading import Lock
@@ -17,7 +17,7 @@ from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
 from citeflow.chunking import ChunkingError, page_windows
 from citeflow.ingest import IngestionError, ingest_pdf
-from citeflow.models import FlanReader, MiniLM
+from citeflow.models import FlanReader, MiniLM, low_memory
 from citeflow.retrieval import Index, Method, Passage
 from citeflow.store import Library
 from citeflow.summary import summarize
@@ -74,6 +74,8 @@ def create_app():
     evaluation = Path(os.getenv("CITEFLOW_EVALUATION", "evaluation"))
     lock = Lock()
     generation = Lock()
+    # Limit concurrent allocations without blocking the health endpoint.
+    heavy_work = generation if low_memory() else nullcontext()
     signature = None
     cached = None
     encoder = None
@@ -155,7 +157,7 @@ def create_app():
     @app.post("/api/summarize")
     def temporary_summary(file: UploadFile, response: Response, include_pages: bool = False):
         response.headers["Cache-Control"] = "no-store"
-        with uploaded_pdf(file) as path:
+        with heavy_work, uploaded_pdf(file) as path:
             report = ingest_pdf(path)
             pages = [page["text"] for page in report["pages"]]
             if len(pages) > MAX_PAGES or sum(map(len, pages)) > MAX_TEXT:
@@ -196,7 +198,8 @@ def create_app():
     @app.post("/api/search")
     def search(query: Query, response: Response):
         response.headers["Cache-Control"] = "no-store"
-        hits = index(query).search(query.question, query.method, query.k)
+        with heavy_work:
+            hits = index(query).search(query.question, query.method, query.k)
         return {"hits": [asdict(h) for h in hits]}
 
     @app.post("/api/ask")

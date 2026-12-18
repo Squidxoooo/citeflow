@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: citeflow-reader
+    runtime: docker
+    plan: free
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: CITEFLOW_LIBRARY
+        value: bundled
+      - key: CITEFLOW_LOW_MEMORY
+        value: "1"
+      - key: TOKENIZERS_PARALLELISM
+        value: "false"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
