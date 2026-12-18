@@ -2,9 +2,9 @@
 
 CiteFlow is a research-paper workspace that answers questions with inspectable PDF evidence. Ask about one paper or compare two, then open a citation to see the words the model used on the original physical page. Five open-access papers ship with the app. The models run on CPU with no inference API key.
 
-![CiteFlow research desk with question entry, retrieval controls and five indexed papers](docs/images/research-desk.png)
+![CiteFlow PDF upload and sample paper](docs/images/research-desk.png)
 
-[Watch the 25-second captioned walkthrough](docs/citeflow-demo.mp4) · [Read the interview and demo guide](docs/interview-and-demo.md)
+[See the reader](docs/images/reader.png) · [Read the interview and demo guide](docs/interview-and-demo.md)
 
 ## Try it locally
 
@@ -14,13 +14,13 @@ From this checkout, start Docker Compose. The first build downloads the pinned d
 docker compose up --build -d
 ```
 
-Open [the research desk](http://localhost:7860) or [interactive API documentation](http://localhost:7860/docs). Ask **Which outlier detector does the hdbscan library support?** Select the citation beside “GLOSH” to inspect physical page 1. Try **Search passages** with the same question and switch between BM25, dense and hybrid retrieval.
+Open [CiteFlow](http://localhost:7860) and choose **Try a sample paper**. Open **Ask** and select **Which outlier detector does the hdbscan library support?** Choose **Page 1** under the answer to see “GLOSH” highlighted in context. [Interactive API docs](http://localhost:7860/docs)
 
-The local Paper library accepts PDFs up to 8 MiB. PostgreSQL retains the original bytes, page text, parser provenance and chunk reports in a named volume across restarts. `docker compose down` stops the app and preserves that volume. The standalone Docker image serves the five bundled papers without an external database. [Public deployment instructions](docs/deployment.md)
+## Read your own paper
 
-## Summarize a paper and learn the pipeline
+Drop a text-based PDF (up to 8 MiB) or choose a file. **Summary** selects up to three original sentences with page citations. **Ask** returns a short quote when it can find supporting text. **Search** shows related passages. The **Advanced** menu lets you compare hybrid, keyword and semantic search. The reader stays within the open paper. Select **Library** to ask or search across the collection.
 
-Choose **Upload & summarize** on the research desk. The app selects up to three representative sentences from the PDF and links each one to its physical page. A writable workspace also saves the paper for search and QA. In a read-only collection, a temporary upload gets a summary without adding a document to the shared database. A saved paper can be summarized again from the library. The header includes a persistent dark-mode switch.
+Local Docker Compose saves imported papers in PostgreSQL across restarts. The standalone public image has a read-only library of five papers. It extracts a temporary PDF on the server and deletes the file. The tab keeps the text and sends it with each question or search, so temporary papers never join the shared collection. Refreshing the tab clears them. Use non-sensitive papers. [Deployment and limits](docs/deployment.md)
 
 [Download Inside CiteFlow, the applied AI field guide (PDF)](frontend/public/citeflow-field-guide.pdf) · [Editable print source](docs/field-guide.html)
 

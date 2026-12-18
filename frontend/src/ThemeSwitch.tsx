@@ -7,6 +7,9 @@ export function ThemeSwitch() {
   );
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#191822" : "#faf9f7");
   }, [dark]);
   useEffect(() => {
     const system = window.matchMedia("(prefers-color-scheme: dark)");
@@ -41,11 +44,7 @@ export function ThemeSwitch() {
         }
       }}
     >
-      {dark ? <Moon size={16} /> : <Sun size={16} />}
-      <span>Dark mode</span>
-      <i aria-hidden="true" className="toggle-track">
-        <i />
-      </i>
+      {dark ? <Sun size={16} /> : <Moon size={16} />}
     </button>
   );
 }

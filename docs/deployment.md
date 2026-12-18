@@ -6,7 +6,7 @@ From the repository root run `docker compose up --build -d`. Open `http://localh
 
 ## Public demo on Hugging Face Spaces
 
-The standalone Docker image runs in `bundled` mode. It verifies the five PDFs against the SHA-256 manifest and builds the page and passage records in memory on startup. The same API serves search, citations, summaries and source PDFs. Visitors can summarize a temporary PDF but cannot save it to the shared collection. Use public, non-sensitive sample papers when demonstrating this feature. Each upload is sent to the server. The temporary working copy is deleted after processing.
+The standalone Docker image runs in `bundled` mode. It verifies the five PDFs against the SHA-256 manifest and builds the page and passage records in memory on startup. The same API serves search, citations, summaries and source PDFs. Visitors can summarize, ask about and search their temporary PDF. Only the five bundled papers appear in the shared library. Use public, non-sensitive sample papers when demonstrating this feature. Each upload is sent to the server. The temporary working copy is deleted after processing. The browser holds the extracted pages and sends their text with subsequent queries. Temporary inputs are limited to 8 MiB, 500 pages and 500,000 extracted characters. Each query rebuilds its own index, so longer papers take more time.
 
 This mode needs no database, external inference key or persistent disk. [Spaces networking](https://huggingface.co/docs/hub/spaces-overview#networking) limits outbound ports, which rules out relying on a direct PostgreSQL connection on 5432. Keep the writable Compose stack separate.
 
@@ -27,7 +27,7 @@ docker stop citeflow-demo
 1. Create a Docker Space and choose CPU hardware. Set the audience you intend to serve. Keep the default port 7860 and the image's `CITEFLOW_LIBRARY=bundled`. Leave database credentials unset. A sleeping Space may need time to start.
 2. Create a Hugging Face token with write access restricted to this Space. In [GitHub Actions settings](https://github.com/Squidxoooo/citeflow/settings/secrets/actions), store it as the repository secret `HF_TOKEN`. Set the repository **variable** `HF_SPACE` to the Space ID, for example `owner/citeflow`. Never commit the token.
 3. After the release passes checks, merge to main. If the Space is already configured, this triggers publication. Otherwise configure it and run **Actions → Publish to Hugging Face Space → Run workflow** on main. Publishing uploads the tracked source to the Space. Its Docker build happens separately.
-4. Wait until the Space reports Running. Use the direct app origin from the Space, not the Hub page, with `python scripts/smoke_demo.py https://YOUR-SPACE.hf.space`. Confirm the library shows five papers, the answer links to GLOSH on page 1, and temporary summaries leave the collection unchanged. Add the verified URL to the README.
+4. Wait until the Space reports Running. Use the direct app origin from the Space, not the Hub page, with `python scripts/smoke_demo.py https://YOUR-SPACE.hf.space`. Confirm the library shows five papers, the answer links to GLOSH on page 1, and temporary summaries and questions leave the collection unchanged. Add the verified URL to the README.
 
 [Create a Space](https://huggingface.co/new-space) · [Docker Spaces](https://huggingface.co/docs/hub/spaces-sdks-docker)
 
