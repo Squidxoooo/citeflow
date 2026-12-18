@@ -4,28 +4,45 @@
 
 From the repository root run `docker compose up --build -d`. Open `http://localhost:7860`. Use `docker compose logs app` for startup progress. The app seeds missing demonstration PDFs into PostgreSQL and loads the CPU models on demand. The first query builds the in-memory indexes. Subsequent queries reuse them until the collection changes. The image includes the two pinned models, static frontend and licensed corpus. The default Compose password is for the isolated local database. Compose exposes the app only on loopback.
 
-## Public free-tier configuration
+## Public demo on Hugging Face Spaces
 
-Use a public Hugging Face Docker Space with CPU Basic hardware and a dedicated Neon Free PostgreSQL database. Account creation and provisioning are owner actions. A free Space can sleep when idle and a free database can suspend. Expect cold starts and account-specific quotas. No paid inference provider is required.
+The standalone Docker image runs in `bundled` mode. It verifies the five PDFs against the SHA-256 manifest and builds the page and passage records in memory on startup. The same API serves search, citations, summaries and source PDFs. Visitors can summarize a temporary PDF but cannot save it to the shared collection. Use public, non-sensitive sample papers when demonstrating this feature. Each upload is sent to the server. The temporary working copy is deleted after processing.
 
-1. Create the Neon database. In the Space's **Settings → Variables and secrets**, set the secret `DATABASE_URL` to its PostgreSQL connection string with TLS enabled. Use a dedicated database whose role can create tables. Set `CITEFLOW_UPLOADS=0`, the default, to serve the curated library to public visitors. Use a separate database from any private local library.
-2. Create a fine-grained Hugging Face token with write access to this Space. In GitHub **Settings → Secrets and variables → Actions**, add `HF_TOKEN` as a repository secret and `HF_SPACE` as a repository **variable** with the value `owner/space-name`. The workflow publishes only to that configured Space.
-3. Once the workflow is on the default branch, use **Actions → Publish to Hugging Face Space → Run workflow**. To deploy a verified feature-branch commit before merging it, push a release tag beginning with `space-v` at that commit. Pushes to main also publish when `HF_SPACE` is configured. The job adds Docker Space metadata to the deployment copy of the README and uploads the tracked application inputs. The Space builds the image asynchronously.
-4. Wait for the Space to report **Running**. At its live app origin, check `/api/health`, `/api/library`, and `/api/evaluation`. Ask the GLOSH question, open its citation and verify the page highlight. Check that saving new library papers is disabled. A temporary summarization should return excerpts and leave the five-paper public collection intact. Add the verified live URL to the GitHub README.
+This mode needs no database, external inference key or persistent disk. [Spaces networking](https://huggingface.co/docs/hub/spaces-overview#networking) limits outbound ports, which rules out relying on a direct PostgreSQL connection on 5432. Keep the writable Compose stack separate.
 
-[Create a Space](https://huggingface.co/new-space) · [Free Spaces overview](https://huggingface.co/docs/hub/spaces-overview) · [Neon console](https://console.neon.tech/) · [Repository settings](https://github.com/Squidxoooo/citeflow/settings/secrets/actions)
+### Verify the public image locally
+
+Run from the project root. Use a different port if 7861 is occupied.
+
+```sh
+docker build -t citeflow-demo .
+docker run --rm -d --name citeflow-demo -p 127.0.0.1:7861:7860 citeflow-demo
+curl -fsS --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:7861/api/health
+python scripts/smoke_demo.py http://127.0.0.1:7861
+docker stop citeflow-demo
+```
+
+### Publish the verified revision
+
+1. Create a Docker Space and choose CPU hardware. Set the audience you intend to serve. Keep the default port 7860 and the image's `CITEFLOW_LIBRARY=bundled`. Leave database credentials unset. A sleeping Space may need time to start.
+2. Create a Hugging Face token with write access restricted to this Space. In [GitHub Actions settings](https://github.com/Squidxoooo/citeflow/settings/secrets/actions), store it as the repository secret `HF_TOKEN`. Set the repository **variable** `HF_SPACE` to the Space ID, for example `owner/citeflow`. Never commit the token.
+3. After the release passes checks, merge to main. If the Space is already configured, this triggers publication. Otherwise configure it and run **Actions → Publish to Hugging Face Space → Run workflow** on main. Publishing uploads the tracked source to the Space. Its Docker build happens separately.
+4. Wait until the Space reports Running. Use the direct app origin from the Space, not the Hub page, with `python scripts/smoke_demo.py https://YOUR-SPACE.hf.space`. Confirm the library shows five papers, the answer links to GLOSH on page 1, and temporary summaries leave the collection unchanged. Add the verified URL to the README.
+
+[Create a Space](https://huggingface.co/new-space) · [Docker Spaces](https://huggingface.co/docs/hub/spaces-sdks-docker)
 
 ## Native development
 
-Use the README's uv and frontend build commands. Set `DATABASE_URL` and run `uv run uvicorn citeflow.api:app --port 7860` from the repo root. FastAPI serves the built React assets. For a frontend development loop, use `npm --prefix frontend run dev` alongside the API. Vite forwards `/api` requests to port 7860.
+Use the README's uv and frontend build commands. Set `CITEFLOW_LIBRARY=bundled` for a demo or provide `DATABASE_URL` for PostgreSQL. Run `uv run uvicorn citeflow.api:app --port 7860` from the repo root. FastAPI serves the built React assets. For a frontend development loop, use `npm --prefix frontend run dev` alongside the API. Vite forwards `/api` requests to port 7860.
 
 | Setting | Meaning |
 | --- | --- |
-| DATABASE_URL | Required PostgreSQL connection string for the API |
+| CITEFLOW_LIBRARY | postgres for native runs and Compose, bundled in the standalone Docker image |
+| DATABASE_URL | PostgreSQL connection string, required only in postgres mode |
 | CITEFLOW_MODELS | Directory containing minilm/ and flan-t5-small/. Default models/ |
-| CITEFLOW_SEED | Set to 1 to seed missing public papers at startup, the default |
-| CITEFLOW_UPLOADS | Set to 1 to allow PDF imports into the shared database. Default 0 |
+| CITEFLOW_SEED | In postgres mode, set to 1 to seed missing public papers at startup, the default |
+| CITEFLOW_UPLOADS | In postgres mode, set to 1 to allow PDF imports into the shared database. Default 0 |
 | CITEFLOW_STATIC | Built web directory, default frontend/dist |
 | CITEFLOW_EVALUATION | Corpus and reports directory, default evaluation |
 
-The local CLI writes files only. Importing in the app writes to the shared database. Public deployment is intended for the fixed demonstration corpus. One application process serializes model generation to bound CPU and memory use. Service health checks the database connection. The search and answer checks also exercise the actual model files.
+The local CLI writes files only. Importing in the app writes to the shared database. Public deployment is intended for the fixed demonstration corpus. One application process serializes model generation to bound CPU and memory use. Health checks the database in postgres mode. The bundled app completes corpus validation before accepting requests. The search and answer checks also exercise the actual model files.

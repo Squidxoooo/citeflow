@@ -40,7 +40,17 @@ jobs:
       - name: Exercise the non-root Docker image
         run: |
           docker compose up --build --wait --wait-timeout 120
-          curl --fail --silent --show-error http://localhost:7860/api/health
-          curl --fail --silent --show-error http://localhost:7860/api/ask \
-            -H 'Content-Type: application/json' -d '{"question":"Which outlier detector does the hdbscan library support?"}' \
-            | python -c 'import json, sys; assert json.load(sys.stdin)["claims"][0]["text"] == "GLOSH"'
+          python scripts/smoke_demo.py
+      - name: Exercise the standalone public image without a database
+        run: |
+          image=$(docker compose images -q app)
+          docker compose down
+          docker run --detach --name demo -p 127.0.0.1:7860:7860 "$image"
+          trap 'docker logs demo; docker rm -f demo' EXIT
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:7860/api/health
+          curl -fsS http://127.0.0.1:7860/ | grep -q 'id="root"'
+          curl -fsS http://127.0.0.1:7860/api/library | python -c '
+          import json, sys
+          result = json.load(sys.stdin)
+          assert result["uploads_enabled"] is False and len(result["documents"]) == 5'
+          python scripts/smoke_demo.py

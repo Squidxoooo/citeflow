@@ -34,7 +34,7 @@ jobs:
           HfApi().upload_folder(
               repo_id=os.environ["HF_SPACE"], repo_type="space", folder_path=".",
               allow_patterns=["Dockerfile", ".dockerignore", "README.md", "pyproject.toml", "uv.lock",
-                              "src/**", "scripts/fetch_models.py", "frontend/**", "evaluation/**",
+                              "src/**", "scripts/fetch_models.py", "scripts/smoke_demo.py", "frontend/**", "evaluation/**",
                               "docs/**", "examples/**", "tests/**", "compose.yaml"],
               commit_message="Deploy CiteFlow " + os.environ["GITHUB_SHA"][:12],
           )

@@ -58,7 +58,7 @@ flowchart LR
     Page --> DB
 ```
 
-The React client submits a question, method and k to `/api/search` or `/api/ask`. A citation opens the extracted physical page via `/api/library/{id}/pages/{number}`. JavaScript normally slices UTF-16 code units. Converting the page with `Array.from` preserves the Python code-point offset convention for characters outside the basic multilingual plane. The original PDF is accessible beside the highlight. Local Compose enables imports. The public configuration uses a curated read-only library and processes questions locally on its host. [Web client](../frontend/src/main.tsx) · [API](../src/citeflow/api.py)
+The React client submits a question, method and k to `/api/search` or `/api/ask`. A citation opens the extracted physical page via `/api/library/{id}/pages/{number}`. JavaScript normally slices UTF-16 code units. Converting the page with `Array.from` preserves the Python code-point offset convention for characters outside the basic multilingual plane. The original PDF is accessible beside the highlight. Local Compose enables imports. The public configuration builds an in-memory read-only library from pinned PDFs at startup and processes questions on the host. It reuses the same ingestion, chunking and retrieval code as the PostgreSQL stack. [Web client](../frontend/src/main.tsx) · [API](../src/citeflow/api.py)
 
 ## 8. Interpreting the experiment
 

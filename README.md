@@ -16,7 +16,7 @@ docker compose up --build -d
 
 Open [the research desk](http://localhost:7860) or [interactive API documentation](http://localhost:7860/docs). Ask **Which outlier detector does the hdbscan library support?** Select the citation beside “GLOSH” to inspect physical page 1. Try **Search passages** with the same question and switch between BM25, dense and hybrid retrieval.
 
-The local Paper library accepts PDFs up to 8 MiB. PostgreSQL retains the original bytes, page text, parser provenance and chunk reports in a named volume across restarts. `docker compose down` stops the app and preserves that volume. The public-host configuration uses a read-only collection. [Public deployment instructions](docs/deployment.md)
+The local Paper library accepts PDFs up to 8 MiB. PostgreSQL retains the original bytes, page text, parser provenance and chunk reports in a named volume across restarts. `docker compose down` stops the app and preserves that volume. The standalone Docker image serves the five bundled papers without an external database. [Public deployment instructions](docs/deployment.md)
 
 ## Summarize a paper and learn the pipeline
 
@@ -75,6 +75,10 @@ npm --prefix frontend run build
 ```
 
 Set `CITEFLOW_TEST_DATABASE_URL` to a PostgreSQL database where the test user can create a temporary schema to include the full import/search/answer/restart integration test. It also requires the downloaded models. Set `CITEFLOW_MODELS` to override the `models/` directory. The model downloader verifies SHA-256 hashes against pinned upstream revisions. [Model manifest](scripts/fetch_models.py)
+
+## Verify a release
+
+Run `python evaluation/diagnose.py` to inspect the saved development failures offline. After starting the seeded server, run `python scripts/smoke_demo.py` to check the database or bundled library, ask a real question and verify the highlighted text on its physical page. Pass a deployed app origin as the first argument to check a remote instance.
 
 ## Explore the project
 

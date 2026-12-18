@@ -11,7 +11,7 @@ QUESTION = "Which outlier detector does the hdbscan library support?"
 
 def check_demo(request):
     if request("/api/health").get("status") != "ok":
-        raise ValueError("Database health check failed")
+        raise ValueError("Service health check failed")
     response = request("/api/ask", {"question": QUESTION, "method": "hybrid"})
     if response["abstained"] or not response["claims"]:
         raise ValueError("No answer returned for the seeded demo")
