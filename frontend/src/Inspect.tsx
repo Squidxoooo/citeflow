@@ -49,11 +49,13 @@ export function PageViewer({
   close: () => void;
   change: (v: View) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [page, setPage] = useState(""),
     [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
+    setExpanded(false);
     setPage("");
     setError("");
     if (view.temporary) {
@@ -79,8 +81,13 @@ export function PageViewer({
   const highlight = useRef<HTMLElement>(null);
   useEffect(() => {
     if (page) highlight.current?.scrollIntoView({ block: "center" });
-  }, [page, view]);
+  }, [page, view, expanded]);
   const chars = Array.from(page);
+  const focused = view.start !== undefined && view.end !== undefined;
+  const canExpand = focused && (view.start! > 0 || view.end! < chars.length);
+  // Preserve the original code points around the exact highlighted span.
+  const context = (text: string) =>
+    text.replace(/\n[ \t]*\n+|\s+(?=\d{1,2}[.)]\s+[A-Z]|• )/g, "\n\n");
   return (
     <Dialog title="Source page" close={close}>
       <h2 className="paper-name">{nameOf(view.doc)}</h2>
@@ -132,21 +139,30 @@ export function PageViewer({
       <div key={view.number} className="page-text">
         {error ||
           (page ? (
-            view.start !== undefined ? (
+            focused ? (
               <>
-                {chars.slice(0, view.start).join("")}
+                {expanded && context(chars.slice(0, view.start).join(""))}
                 <mark ref={highlight}>
                   {chars.slice(view.start, view.end).join("")}
                 </mark>
-                {chars.slice(view.end).join("")}
+                {expanded && context(chars.slice(view.end).join(""))}
               </>
             ) : (
-              page
+              context(page)
             )
           ) : (
             "Loading page…"
           ))}
       </div>
+      {page && canExpand && (
+        <button
+          className="expand-page"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show passage only" : "Show full page"}
+        </button>
+      )}
     </Dialog>
   );
 }
@@ -163,7 +179,10 @@ export function Evaluation() {
   return (
     <>
       <div className="intro">
-        <p>Held-out questions on a fixed collection of research papers.</p>
+        <p>
+          Library benchmark on five papers. Single-paper Ask uses a separate
+          reader.
+        </p>
       </div>
       <section className="benchmark">
         <h2>Retrieval comparison</h2>
@@ -197,7 +216,7 @@ export function Evaluation() {
         </div>
       </section>
       <section className="benchmark">
-        <h2>Answer quality</h2>
+        <h2>Library answer quality</h2>
         <dl className="metrics">
           <div>
             <dt>Answer token F1</dt>

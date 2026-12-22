@@ -33,7 +33,10 @@ export type Excerpt = {
   char_end: number;
   text: string;
 };
+export type ReadingLine = { text: string; focus?: string; source: Excerpt };
 export type Summary = {
+  overview: ReadingLine | null;
+  points: ReadingLine[];
   document_id: string;
   source_filename: string;
   excerpts: Excerpt[];
@@ -71,7 +74,13 @@ export type Bench = {
     median_ms: number;
   };
 };
-export const nameOf = (d: Doc) => d.metadata.title || d.filename;
+export const nameOf = (d: Doc) =>
+  d.metadata.title ||
+  d.filename
+    .replace(/\.pdf$/i, "")
+    .replace(/_+/g, " ")
+    .trim() ||
+  d.filename;
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
   if (!res.ok) {

@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci && npm run build
+      - run: npm ci && node --experimental-strip-types --test tests/*.test.mjs && npm run build
         working-directory: frontend
       - name: Exercise the non-root Docker image
         run: |

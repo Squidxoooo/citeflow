@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -12,11 +12,13 @@ import {
 import {
   type Doc,
   type Paper,
+  type ReadingLine,
   type Results,
   type View,
   request,
   message,
 } from "./api";
+import { canExplain, explain } from "./explain";
 import { PageViewer } from "./Inspect";
 
 const modes = [
@@ -25,6 +27,266 @@ const modes = [
   { id: "search", label: "Search", icon: Search },
 ] as const;
 type Mode = (typeof modes)[number]["id"];
+
+type PaperProps = {
+  paper: Paper;
+  inspect: (view: View) => void;
+};
+
+function CitedLine({
+  paper,
+  inspect,
+  line,
+}: PaperProps & { line: ReadingLine }) {
+  const { page_number, char_start, char_end } = line.source;
+  const index = line.focus ? line.text.indexOf(line.focus) : -1;
+  return (
+    <>
+      {line.focus && index !== -1 ? (
+        <>
+          {line.text.slice(0, index)}
+          <strong>{line.focus}</strong>
+          {line.text.slice(index + line.focus.length)}
+        </>
+      ) : (
+        line.text
+      )}{" "}
+      <button
+        className="page-link"
+        aria-label={`View source on page ${page_number}`}
+        onClick={() =>
+          inspect({
+            doc: paper.doc,
+            temporary: paper.temporary,
+            number: page_number,
+            start: char_start,
+            end: char_end,
+          })
+        }
+      >
+        p. {page_number}
+      </button>
+    </>
+  );
+}
+
+function Brief({ paper, inspect }: PaperProps) {
+  const { overview, points } = paper.summary;
+  return (
+    <>
+      {overview && (
+        <p className="lead">
+          <CitedLine paper={paper} inspect={inspect} line={overview} />
+        </p>
+      )}
+      {points.length > 0 && (
+        <>
+          <h2>Key points</h2>
+          <ul>
+            {points.map((line) => (
+              <li key={line.source.page_number + "-" + line.source.char_start}>
+                <CitedLine paper={paper} inspect={inspect} line={line} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+type Turn = { question: string; lines: ReadingLine[] };
+
+function Reply({
+  turn,
+  paper,
+  inspect,
+  device,
+}: PaperProps & { turn: Turn; device: boolean }) {
+  const { question, lines } = turn;
+  const [plain, setPlain] = useState<ReadingLine | null>(null);
+  const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+
+  async function simplify() {
+    if (plain) {
+      setPlain(null);
+      return;
+    }
+    const job = new AbortController();
+    controller.current = job;
+    setStatus("busy");
+    const timeout = window.setTimeout(() => job.abort(), 20000);
+    try {
+      const result = await explain(question, lines, job.signal);
+      if (!result || job.signal.aborted) throw new Error();
+      setPlain(result);
+      setStatus("idle");
+    } catch {
+      setStatus("failed");
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  return (
+    <article>
+      <h2>{question}</h2>
+      {lines.length ? (
+        (plain ? [plain] : lines).map((line, j) => (
+          <p key={j}>
+            <CitedLine line={line} paper={paper} inspect={inspect} />
+          </p>
+        ))
+      ) : (
+        <p>
+          I couldn’t verify that in this PDF. Try asking about a particular
+          section.
+        </p>
+      )}
+      {device && !!lines.length && (
+        <div className="explain">
+          {plain && <span>On-device AI · Check the source</span>}
+          {status === "failed" && <span>Couldn't simplify this answer.</span>}
+          <button disabled={status === "busy"} onClick={() => void simplify()}>
+            {plain
+              ? "Show original answer"
+              : status === "busy"
+                ? "Simplifying…"
+                : "Explain simply"}
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Conversation({ paper, inspect }: PaperProps) {
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [device, setDevice] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    void canExplain().then(setDevice);
+  }, []);
+  useEffect(() => {
+    if (turns.length && form.current?.getClientRects().length) {
+      form.current.scrollIntoView({ block: "nearest" });
+    }
+  }, [turns]);
+  const [query, setQuery] = useState("");
+  const [pending, setPending] = useState("");
+  const [error, setError] = useState("");
+  const previous = turns[turns.length - 1];
+  const sample = paper.doc.metadata.paper === "hdbscan";
+  const example = sample
+    ? "Which outlier detector does the hdbscan library support?"
+    : "What is this PDF about?";
+  async function ask(input: string) {
+    const question = input.trim();
+    if (!question || pending) return;
+    setPending(question);
+    setQuery("");
+    setError("");
+    const scope = paper.temporary
+      ? {
+          temporary: {
+            filename: paper.doc.filename,
+            pages: paper.temporary.pages,
+          },
+        }
+      : { document_id: paper.doc.document_id };
+    try {
+      const { lines } = await request<{ lines: ReadingLine[] }>("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question,
+          previous: previous?.lines.length ? previous.question : undefined,
+          ...scope,
+        }),
+      });
+      setTurns((old) => [...old, { question, lines }]);
+    } catch (e) {
+      setQuery(question);
+      setError(message(e));
+    } finally {
+      setPending("");
+    }
+  }
+  return (
+    <div className="query chat">
+      <div aria-live="polite">
+        {turns.map((turn, i) => (
+          <Reply
+            key={i}
+            turn={turn}
+            paper={paper}
+            inspect={inspect}
+            device={device}
+          />
+        ))}
+        {pending && (
+          <article>
+            <h2>{pending}</h2>
+            <p role="status">Reading the PDF…</p>
+          </article>
+        )}
+      </div>
+      <form
+        ref={form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(query);
+        }}
+      >
+        <div className="chat-label">
+          <label htmlFor="ask-paper">
+            {turns.length || pending ? "Follow up" : "Ask about this PDF"}
+          </label>
+          {!!turns.length && (
+            <button
+              type="button"
+              disabled={!!pending}
+              onClick={() => {
+                setTurns([]);
+                setError("");
+                setQuery("");
+              }}
+            >
+              Clear chat
+            </button>
+          )}
+        </div>
+        <div className="query-row">
+          <input
+            id="ask-paper"
+            maxLength={500}
+            required
+            value={query}
+            disabled={!!pending}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              turns.length
+                ? "Ask another question…"
+                : "What would you like to know?"
+            }
+          />
+          <button className="primary" disabled={!!pending || !query.trim()}>
+            Ask{pending && <LoaderCircle className="spin" />}
+          </button>
+        </div>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {!turns.length && !pending && !error && (
+        <button className="example" onClick={() => void ask(example)}>
+          <span>Try</span>
+          {example}
+        </button>
+      )}
+    </div>
+  );
+}
 
 function QueryPanel({
   paper,
@@ -223,37 +485,14 @@ export function Reader({
       <div hidden={mode !== "summary"}>
         {paper ? (
           <section className="summary">
-            <h2>Key passages</h2>
-            <p className="hint">
-              Selected from the paper. Open a page to see the original context.
-            </p>
-            {paper.summary.excerpts.length === 0 && (
+            {paper.summary.overview ? (
+              <Brief paper={paper} inspect={setView} />
+            ) : (
               <p>
-                No complete sentences found. Try searching for a phrase from the
-                paper.
+                No short overview available. Search the paper or open the
+                original PDF.
               </p>
             )}
-            {paper.summary.excerpts.map((excerpt, i) => (
-              <article className="excerpt" key={i}>
-                <p>{excerpt.text}</p>
-                <button
-                  className="cite"
-                  onClick={() =>
-                    setView({
-                      doc: paper.doc,
-                      temporary: paper.temporary,
-                      number: excerpt.page_number,
-                      start: excerpt.char_start,
-                      end: excerpt.char_end,
-                    })
-                  }
-                >
-                  <BookOpen size={15} />
-                  Page {excerpt.page_number}
-                  <ChevronRight size={14} />
-                </button>
-              </article>
-            ))}
             {paper.summary.warnings.length > 0 && (
               <details className="notice">
                 <summary>Some text couldn’t be read</summary>
@@ -295,7 +534,16 @@ export function Reader({
       </div>
       {(["ask", "search"] as const).map((tool) => (
         <div key={tool} hidden={mode !== tool}>
-          <QueryPanel paper={paper} docs={docs} mode={tool} inspect={setView} />
+          {tool === "ask" && paper ? (
+            <Conversation paper={paper} inspect={setView} />
+          ) : (
+            <QueryPanel
+              paper={paper}
+              docs={docs}
+              mode={tool}
+              inspect={setView}
+            />
+          )}
         </div>
       ))}
       {view && (

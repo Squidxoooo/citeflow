@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
+from citeflow.chat import answer_document, overview_reply
 from citeflow.chunking import ChunkingError, page_windows
 from citeflow.ingest import IngestionError, ingest_pdf
 from citeflow.models import FlanReader, MiniLM, low_memory
@@ -47,7 +48,7 @@ class TemporaryPaper(BaseModel):
         ]
 
 
-class Query(BaseModel):
+class Question(BaseModel):
     model_config = ConfigDict(extra="forbid")
     document_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     temporary: TemporaryPaper | None = None
@@ -59,8 +60,6 @@ class Query(BaseModel):
         return self
 
     question: str = Field(min_length=1, max_length=500)
-    method: Method = "hybrid"
-    k: int = Field(default=5, ge=1, le=10)
 
     @field_validator("question")
     @classmethod
@@ -68,6 +67,15 @@ class Query(BaseModel):
         if not value.strip():
             raise ValueError("Enter a question.")
         return value.strip()
+
+
+class Query(Question):
+    method: Method = "hybrid"
+    k: int = Field(default=5, ge=1, le=10)
+
+
+class Chat(Question):
+    previous: str = Field(default="", max_length=500)
 
 
 def create_app():
@@ -100,7 +108,7 @@ def create_app():
 
     app = FastAPI(title="CiteFlow", version="1.0", lifespan=lifespan)
 
-    def index(query: Query):
+    def index(query: Question):
         nonlocal cached, encoder, signature
         with lock:
             if query.temporary is not None:
@@ -201,6 +209,37 @@ def create_app():
         with heavy_work:
             hits = index(query).search(query.question, query.method, query.k)
         return {"hits": [asdict(h) for h in hits]}
+
+    @app.post("/api/chat")
+    def chat(query: Chat, response: Response):
+        nonlocal reader
+        response.headers["Cache-Control"] = "no-store"
+        if query.temporary is None and query.document_id is None:
+            raise HTTPException(422, "Choose a document first.")
+        with generation:
+            if query.temporary:
+                report = {
+                    "document_id": "temporary",
+                    "source_filename": query.temporary.filename,
+                    "warnings": [],
+                    "pages": [
+                        {"page_number": number, "text": text}
+                        for number, text in enumerate(query.temporary.pages, 1)
+                    ],
+                }
+            else:
+                report = library.ingestion(query.document_id)
+                if report is None:
+                    raise HTTPException(404, "Paper unavailable.")
+            lines = overview_reply(report, query.question, query.previous)
+            if lines is None:
+                idx = index(query)
+                if reader is None and idx.passages:
+                    reader = FlanReader()
+                lines = answer_document(
+                    idx, reader, report["pages"], query.question, query.previous
+                )
+            return {"lines": lines, "abstained": not lines}
 
     @app.post("/api/ask")
     def ask(query: Query, response: Response):

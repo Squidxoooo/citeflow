@@ -73,3 +73,18 @@ On the 10 held-out answerable questions, all three retrievers achieved Recall@5 
 ## 9. Summarize an uploaded paper
 
 The reader selects up to three original sentences using TF-IDF sentence vectors and a diversity penalty. This path is independent of question answering. The [applied AI field guide](../frontend/public/citeflow-field-guide.pdf) works through the scoring calculation, traces an actual page citation and includes a hands-on experiment for evaluating summaries. A temporary upload to a read-only collection is processed separately from the saved library.
+
+
+## Reading one paper
+
+The Summary tab ranks candidate sentences by similarity to the document centroid, favors concise introductory descriptions and penalizes repetition. It budgets 82 words across the lead and up to three details. It removes common reference markers and line wraps for display. The original page text and code-point offsets stay intact, so selecting **p. 1** reveals the exact evidence. The heuristics are English-oriented and can struggle with tables, unusually long sentences and broken reading order.
+
+The paper reader calls `POST /api/chat` with a question, a single document and optionally the previous question. Broad prompts use the overview. For a specific question, hybrid retrieval selects up to five windows. MiniLM compares the question against complete sentences intersecting the windows. Rare shared terms and adjacent word pairs help distinguish a specific fact from a repeated paper title. FLAN-T5 can emphasize a short answer that occurs in the selected text. The evidence remains readable when its prediction is unusable. These steps run on the CiteFlow server. The browser keeps the conversation in memory. The library still uses `/api/ask`.
+
+An optional browser-only paraphrase uses the [Prompt API](https://developer.chrome.com/docs/ai/prompt-api) when a model is already available. The model selects an excerpt number. The app resolves the page itself and rejects invalid references and new numeric literals. These checks cannot prove that a paraphrase captures the original meaning. Clearing the chat or closing the paper discards its turns.
+
+### Reproduce a single-paper diagnostic
+
+Run `uv run python evaluation/check_reader.py` after fetching the models. For each one-source question, the script opens the known paper and checks whether the selected sentence contains the full labeled quote on the right page. It also asks each absent question separately in each of the five papers. It skips multi-source questions. This diagnostic reuses development and benchmark examples during tuning. It measures evidence selection on known papers. The library benchmark evaluates retrieval across all papers and a generated answer, so its scores are separate.
+
+Try asking the emcee paper which field it was originally published in. Inspect the sentence referring to astrophysics, then compare it with q12 in the saved library evaluation. Also inspect q15, where a related description of storing data can distract the model from the requested class name.
