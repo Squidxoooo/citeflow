@@ -61,15 +61,22 @@ def ingest_stream(
 
 def paper_metadata(reader, first_page):
     """Prefer the embedded title. Avoid treating export paths as publication data."""
-    metadata = {}
     try:
         title = " ".join((reader.metadata.title or "").split())
     except Exception:
         title = ""
+    return text_metadata(title, first_page)
+
+
+def text_metadata(title, first_page):
+    metadata = {}
+    title = " ".join(title.split())
     if (
         2 <= len(title.split()) <= 44
         and len(title) <= 260
-        and not re.search(r"(?i)https?://|\\|^(?:microsoft|untitled)|\.(?:pdf|docx?)$", title)
+        and not re.search(
+            r"(?i)https?://|\\|^(?:arxiv:|microsoft|untitled)|\.(?:pdf|docx?)$", title
+        )
     ):
         metadata["title"] = title
     header = first_page[:900]

@@ -260,12 +260,11 @@ footer .bar {
   border-radius: 16px;
 }
 .discover {
-  padding: 9px 10px 9px 21px;
-  border: 1px solid var(--dashes);
+  margin-top: 18px;
+  padding: 5px 9px 5px 17px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
   background: var(--paper);
-  box-shadow:
-    0 3px 7px #26174905,
-    0 12px 30px #24165008;
   color: var(--muted);
 }
 .discover:focus-within {
@@ -278,20 +277,24 @@ footer .bar {
   outline: none;
   background: none;
   border: 0;
-  font-size: 17px;
+  font-size: 16px;
   color: var(--ink);
 }
 .discover input::placeholder {
   color: var(--muted);
 }
 .drop {
-  border: 1px dashed var(--dashes);
-  padding: 16px 20px;
-  justify-content: flex-start;
-  text-align: left;
-  margin-top: 16px;
-  gap: 13px;
-  background: color-mix(in srgb, var(--tint) 36%, transparent);
+  flex-direction: column;
+  justify-content: center;
+  border: 1.5px dashed var(--dashes);
+  padding: 23px 16px 26px;
+  gap: 12px;
+  background: color-mix(in srgb, var(--tint) 32%, var(--paper));
+  box-shadow: 0 8px 30px #1e104206;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+  min-height: 250px;
 }
 .drop:not(:disabled):hover,
 .drop.dragging {
@@ -300,38 +303,59 @@ footer .bar {
   background: var(--tint);
 }
 .drop img {
-  width: 72px;
+  width: 112px;
   height: auto;
-  margin-left: -8px;
+  animation: paper-float 4s ease-in-out infinite;
+}
+@keyframes paper-float {
+  50% {
+    transform: translateY(-5px) rotate(-3deg);
+  }
+}
+.drop:not(:disabled):hover img,
+.processing img {
+  animation-duration: 2s;
 }
 .drop-copy {
   display: grid;
-  gap: 2px;
+  gap: 3px;
 }
-.drop-copy strong {
-  font-size: 16px;
+.drop strong {
+  font-size: 21px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 #limits {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--muted);
 }
-.upload-button {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 15px;
+.drop .primary {
+  margin-top: 4px;
 }
-.upload-button svg {
-  width: 16px;
-  height: 16px;
+.cancel-read {
+  color: var(--accent);
+  padding: 9px 16px;
+  font-weight: 600;
+}
+.cancel-read:hover {
+  text-decoration: underline;
+}
+.find-topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 6px 12px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 9px;
+}
+.find-topic:enabled:hover {
+  background: var(--tint);
 }
 .samples {
-  margin: 54px auto 0;
+  margin: 39px auto 0;
   text-align: left;
 }
 .section-label,
@@ -1285,40 +1309,30 @@ dd {
   .discover > svg {
     width: 17px;
   }
-  .discover .primary {
+  .discover .find-topic {
     min-height: 40px;
     padding: 8px 13px;
     font-size: 14px;
   }
-  .discover .primary svg {
+  .discover .find-topic svg {
     display: none;
   }
   .discover input {
     font-size: 16px;
   }
   .drop {
-    padding: 13px 10px 13px 13px;
-    gap: 8px;
-    margin-top: 12px;
-    border-radius: 12px;
+    min-height: 225px;
+    padding: 18px 12px;
+    gap: 10px;
   }
   .drop img {
-    width: 54px;
+    width: 96px;
   }
-  .drop-copy strong {
-    font-size: 15px;
+  .drop strong {
+    font-size: 19px;
   }
   #limits {
-    font-size: 12px;
-  }
-  .upload-button {
-    font-size: 0;
-    gap: 0;
-    padding: 8px;
-  }
-  .upload-button svg {
-    width: 19px;
-    height: 19px;
+    font-size: 13px;
   }
   .samples {
     margin-top: 29px;
@@ -1460,7 +1474,15 @@ dd {
     margin: 14px auto 25px;
   }
   .samples {
-    margin-top: 38px;
+    margin-top: 25px;
+  }
+  .drop {
+    min-height: 218px;
+    padding-block: 15px 19px;
+    gap: 9px;
+  }
+  .drop img {
+    width: 96px;
   }
   .sample-paper {
     padding-block: 15px 17px;
@@ -1538,5 +1560,128 @@ dd {
   }
   .narrative h2 {
     font-size: 18px;
+  }
+}
+.summary-mode {
+  display: inline-flex;
+  padding: 4px;
+  gap: 3px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.summary-mode button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.summary-mode span {
+  font-size: 12px;
+  color: var(--accent);
+  background: var(--mark);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+.summary-mode button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 1px 4px #10121c1a;
+}
+.guide-note {
+  margin: 12px 0 26px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.long-guide + .long-guide {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.long-guide h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.open-section {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  gap: 4px;
+  white-space: nowrap;
+}
+.open-section:hover {
+  text-decoration: underline;
+}
+.jump {
+  margin-bottom: 24px;
+}
+.jump label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.jump div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.jump button {
+  display: grid;
+  place-content: center;
+  border-radius: 7px;
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+  background: var(--tint);
+}
+.jump input {
+  border: 1px solid var(--dashes);
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 7px;
+  width: 64px;
+  padding: 6px 8px;
+  font-size: 16px;
+}
+@media (max-width: 400px) {
+  .summary-mode button {
+    padding: 6px 9px;
+    font-size: 14px;
+  }
+}
+
+.chapter-picker {
+  width: min(100%, 340px);
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid var(--dashes);
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 9px;
+  padding: 9px;
+  margin-bottom: 28px;
+}
+.long-guide {
+  scroll-margin-top: 30px;
+}
+.guide-top {
+  color: var(--accent);
+  font-weight: 600;
+  margin-top: 28px;
+}
+@media (min-width: 781px) {
+  .brief:has(.summary-mode) aside {
+    position: sticky;
+    top: 28px;
   }
 }

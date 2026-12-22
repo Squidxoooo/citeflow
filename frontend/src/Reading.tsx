@@ -88,7 +88,16 @@ function CopyText({ label, text }: { label: string; text: string }) {
 }
 
 export function Brief({ paper, inspect }: PaperProps) {
-  const { sections, terms } = paper.summary;
+  const { sections, terms, outline = [] } = paper.summary;
+  const [detailed, setDetailed] = useState(false);
+  const hasGuide = outline.length > 1;
+  const [page, setPage] = useState("");
+  const guideTop = useRef<HTMLButtonElement>(null);
+  const chapters = useRef<(HTMLElement | null)[]>([]);
+  const visible = detailed ? outline : sections;
+  function jump(number: number) {
+    inspect({ doc: paper.doc, temporary: paper.temporary, number });
+  }
   const [size, setSize] = useState(() => {
     try {
       return localStorage.getItem("citeflow-type") === "large"
@@ -109,7 +118,7 @@ export function Brief({ paper, inspect }: PaperProps) {
   ]
     .filter(Boolean)
     .join(" ");
-  const notes = sections
+  const notes = visible
     .map(
       (s) =>
         s.heading +
@@ -122,9 +131,71 @@ export function Brief({ paper, inspect }: PaperProps) {
   return (
     <div className="brief" data-size={size}>
       <div className="narrative">
-        {sections.map(({ heading, lines, kind }, i) => (
-          <section key={kind} className={i === 0 ? "intro-line" : ""}>
-            <h2>{heading}</h2>
+        {hasGuide && (
+          <div className="summary-mode" role="group" aria-label="Summary depth">
+            <button aria-pressed={!detailed} onClick={() => setDetailed(false)}>
+              Overview
+            </button>
+            <button
+              ref={guideTop}
+              aria-pressed={detailed}
+              onClick={() => setDetailed(true)}
+            >
+              Detailed guide <span>{outline.length}</span>
+            </button>
+          </div>
+        )}
+        {hasGuide && (
+          <div className="guide-note">
+            {detailed
+              ? "Selected passages from the paper. Check the original page for figures, tables and exact wording before citing."
+              : "A quick read of the main findings. The detailed guide covers " +
+                outline.length +
+                " sections."}
+          </div>
+        )}
+        {detailed && (
+          <select
+            className="chapter-picker"
+            aria-label="Jump to a section"
+            value=""
+            onChange={(e) => {
+              const section = chapters.current[Number(e.target.value)];
+              section?.focus({ preventScroll: true });
+              section?.scrollIntoView({ block: "start" });
+            }}
+          >
+            <option disabled value="">
+              Jump to a section
+            </option>
+            {outline.map((part, i) => (
+              <option key={i} value={i}>
+                {part.heading} · p. {part.page}
+              </option>
+            ))}
+          </select>
+        )}
+        {visible.map(({ heading, lines }, i) => (
+          <section
+            key={i}
+            ref={(el) => {
+              chapters.current[i] = el;
+            }}
+            tabIndex={detailed ? -1 : undefined}
+            className={detailed ? "long-guide" : i === 0 ? "intro-line" : ""}
+          >
+            <h2>
+              {heading}
+              {detailed && (
+                <button
+                  className="open-section"
+                  aria-label={"Open section on page " + outline[i].page}
+                  onClick={() => jump(outline[i].page)}
+                >
+                  p. {outline[i].page} <ArrowUpRight size={14} />
+                </button>
+              )}
+            </h2>
             {lines.map((line, j) => (
               <p key={j}>
                 <CitedLine line={line} paper={paper} inspect={inspect} />
@@ -132,8 +203,49 @@ export function Brief({ paper, inspect }: PaperProps) {
             ))}
           </section>
         ))}
+        {detailed && (
+          <button
+            className="guide-top"
+            onClick={() => {
+              guideTop.current?.focus({ preventScroll: true });
+              guideTop.current?.scrollIntoView({ block: "center" });
+            }}
+          >
+            Back to sections ↑
+          </button>
+        )}
       </div>
       <aside>
+        {paper.doc.pages >= 12 && (
+          <form
+            className="jump"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = Number(page);
+              if (Number.isInteger(n) && n >= 1 && n <= paper.doc.pages)
+                jump(n);
+            }}
+          >
+            <label htmlFor="page-number">Open original page</label>
+            <div>
+              <input
+                id="page-number"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={paper.doc.pages}
+                placeholder="1"
+                value={page}
+                onChange={(e) => setPage(e.target.value)}
+                required
+              />
+              <span>of {paper.doc.pages}</span>
+              <button aria-label="Open page" disabled={!page}>
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </form>
+        )}
         {!!terms.length && (
           <div className="glossary">
             <h2>Key terms</h2>
@@ -166,7 +278,10 @@ export function Brief({ paper, inspect }: PaperProps) {
             </span>
             {size === "normal" ? "Larger text" : "Standard text"}
           </button>
-          <CopyText text={citation + "\n\n" + notes} label="Copy summary" />
+          <CopyText
+            text={citation + "\n\n" + notes}
+            label={detailed ? "Copy guide" : "Copy summary"}
+          />
           {doiUrl && (
             <>
               <CopyText text={citation} label="Copy citation" />
@@ -305,6 +420,7 @@ export function Compare({
   const { ids, error } = useRelated(topic, id);
   const [other, setOther] = useState<Paper>();
   const [loading, setLoading] = useState("");
+  const [progress, setProgress] = useState("");
   const [failure, setFailure] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const job = useRef<AbortController | null>(null);
@@ -318,11 +434,12 @@ export function Compare({
   async function upload(file?: File) {
     if (!file || loading) return;
     setLoading("upload");
+    setProgress("Reading…");
     setFailure("");
     const controller = new AbortController();
     job.current = controller;
     try {
-      const next = await readTemporary(file, controller.signal);
+      const next = await readTemporary(file, controller.signal, setProgress);
       if (controller.signal.aborted || next.summary.document_id === id) {
         URL.revokeObjectURL(next.temporary!.url);
         if (!controller.signal.aborted)
@@ -375,6 +492,17 @@ export function Compare({
             {loading === "upload" ? "Reading…" : "Open a PDF"}
           </button>
         </div>
+        {loading === "upload" && (
+          <div className="hint">
+            <span role="status">{progress}</span>{" "}
+            <button
+              className="cancel-read"
+              onClick={() => job.current?.abort()}
+            >
+              Cancel
+            </button>
+          </div>
+        )}
         <p className="hint" role="status">
           {!available.length
             ? ""

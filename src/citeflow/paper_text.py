@@ -13,7 +13,7 @@ SECTIONS = {
     "results": r"results?(?: and discussion)?|findings|evaluation|experiments|outcomes?",
     "use": r"applications?|use cases?|key features|capabilities|features",
     "limits": r"(?:study )?limitations?(?: and future work)?|threats to validity|future work",
-    "discussion": r"discussion|conclusions?|implications|interpretation",
+    "discussion": r"discussion(?: and conclusions?)?|conclusions?|implications|interpretation",
 }
 MARKER = re.compile(
     r"(?im)^[ \t]*(?:\d+(?:\.\d+)*[. ]+)?("
@@ -21,6 +21,16 @@ MARKER = re.compile(
     + r")[ \t]*(?:[:.][ \t]*|\r?$)"
 )
 
+# A numbered heading is also a sentence boundary, even if its topic isn't
+# one of the conventional IMRaD sections. Ignore TOC rows with trailing pages.
+NUMBERED = re.compile(
+    r"(?m)^[ \t]*(?P<number>\d{1,2}(?:\.\d{1,2})*)\.?[ \t]+"
+    r"(?P<title>[A-Z][\w &/,’()–:-]{1,75}[a-zA-Z)])[ \t]*$"
+)
+APPENDIX = re.compile(
+    r"(?im)^[ \t]*(?:\d+\.?[ \t]+)?(?:appendi(?:x|ces)|supplementary (?:material|information))"
+    r"(?:[ :.-][^\n]{0,75})?$|(?-i:^[A-H]\.? [A-Z][A-Za-z -]{5,65}$)"
+)
 STOP = set(
     "a an and are as at be been by can for from has have in into is it its of on or "
     "our that the their these this to was we were which will with".split()
@@ -32,6 +42,7 @@ REFERENCES = re.compile(
 )
 BOUNDARY = re.compile(
     r'(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Za-z“"(])|\n[ \t]*\n|•\s*|\n-\s*\n?'
+    r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)"
     r"|(?:^|(?<=\n)|(?<=[.?!])\s+|(?<=[A-Z]{2})[ \t]+)\d{1,2}[.)]\s+(?=[A-Z])"
 )
 FOOTER = re.compile(r"(?im)^.{0,100}\(\d{4}\)\. [^\n]*Journal of Open Source Software")
@@ -115,6 +126,8 @@ def concise(text):
         r"\1, \2",
         text,
     )
+    text = re.sub(r"^Here we show that ", "The authors show that ", text)
+    text = re.sub(r"^Specifically, we train ", "The authors train ", text)
     text = re.sub(r"^We would (?:therefore )?urge caution", "The authors urge caution", text)
     text = re.sub(r"^The [^:]{5,75} cannot be overemphasi[sz]ed: ", "", text)
     text = re.sub(
@@ -137,6 +150,7 @@ def concise(text):
 
 def readable(text: str) -> str:
     """Rejoin wrapped words and remove common inline reference markers."""
+    text = re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z]+-[A-Z])", "-", text)
     text = re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z])", "", text)
     text = " ".join(text.split())
     text = CITATION.sub("", text)
@@ -162,7 +176,7 @@ def readable(text: str) -> str:
     return concise(TABLE_ROW.sub(as_sentence, text))
 
 
-def sentences(pages):
+def sentences(pages, *, include_appendix=False):
     margins = Counter(
         line.strip()
         for p in pages
@@ -170,6 +184,7 @@ def sentences(pages):
         if 3 < len(line.strip()) < 110 and not line.endswith((".", "!", "?"))
     )
 
+    in_references = False
     for page in pages:
         text = page["text"]
         start = 0
@@ -183,6 +198,12 @@ def sentences(pages):
                 start = header.end()
             elif margins[text.partition("\n")[0].strip()] > 1:
                 start = len(text.partition("\n")[0])
+        if in_references:
+            appendix = APPENDIX.search(text, start)
+            if not appendix:
+                continue
+            start = appendix.start()
+            in_references = False
         references = REFERENCES.search(text, start)
         end = references.start() if references else len(text)
         footer = FOOTER.search(text, start, end)
@@ -193,7 +214,7 @@ def sentences(pages):
         masked = re.sub(r"\(https?://[^)]{1,240}\)", lambda m: "x" * len(m[0]), text)
         separators = sorted(
             (m.start(), m.end())
-            for pattern in (MARKER, BOUNDARY)
+            for pattern in (MARKER, BOUNDARY, NUMBERED)
             for m in pattern.finditer(masked, start, end)
         )
         for stop, resume in [*separators, (end, end)]:
@@ -209,7 +230,9 @@ def sentences(pages):
                 yield Excerpt(page["page_number"], left, left + len(sentence), sentence)
             start = resume
         if references:
-            break
+            if not include_appendix:
+                break
+            in_references = True
 
 
 def line(excerpt):

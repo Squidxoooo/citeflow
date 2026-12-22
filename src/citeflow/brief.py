@@ -3,7 +3,16 @@
 import re
 from dataclasses import asdict, dataclass
 
-from citeflow.paper_text import DEPENDENT, MARKER, SECTIONS, STOP, Excerpt, readable, sentences
+from citeflow.paper_text import (
+    DEPENDENT,
+    MARKER,
+    NUMBERED,
+    SECTIONS,
+    STOP,
+    Excerpt,
+    readable,
+    sentences,
+)
 from citeflow.retrieval import tokens
 
 HEADINGS = {
@@ -65,21 +74,26 @@ class Unit:
     explicit: bool
 
 
-def units(pages):
+def units(pages, *, include_appendix=False):
     # Keep offsets in the original page. A section can continue across a page break.
     section = ""
     current = None
     markers = []
     cursor = 0
-    for source in sentences(pages):
+    for source in sentences(pages, include_appendix=include_appendix):
         if current != source.page_number:
             current = source.page_number
             page = pages[current - 1]["text"]
-            markers = list(MARKER.finditer(page))
+            markers = sorted(
+                [*NUMBERED.finditer(page), *MARKER.finditer(page)], key=lambda m: m.start()
+            )
             cursor = 0
         while cursor < len(markers) and markers[cursor].start() <= source.char_start:
-            title = markers[cursor][1]
-            section = next(k for k, v in SECTIONS.items() if re.fullmatch(v, title, re.I))
+            match = markers[cursor]
+            if match.re == MARKER:
+                section = next(k for k, v in SECTIONS.items() if re.fullmatch(v, match[1], re.I))
+            elif "." not in match["number"]:
+                section = ""
             cursor += 1
         text = readable(source.text)
         if not 3 <= len(text.split()) <= 110 or text.isupper() or SKIP.search(text):
@@ -110,14 +124,74 @@ def source_line(unit):
     return {"text": unit.text, "source": asdict(unit.source)}
 
 
-def guide(report, overview):
+def _research_score(item, kind, score):
+    """Favor broad findings in the abstract and explicitly labeled caveats in longer works."""
+    if kind == "use" and not re.search(
+        r"(?i)\b(?:users can|can be used to|suitable for|designed to support|"
+        r"enables? (?:users|people))\b",
+        item.text,
+    ):
+        return None
+    if (
+        kind == "discussion"
+        and not item.explicit
+        and not re.search(r"(?i)\b(?:conclude|in conclusion)\b", item.text)
+    ):
+        return None
+    if (
+        kind == "limits"
+        and not item.explicit
+        and not re.search(
+            r"(?i)\b(?:limitations? (?:to|of|is)|struggle|may fail|cannot reliably|future work|"
+            r"remains? unclear|did not (?:assess|test)|small sample)\b",
+            item.text,
+        )
+    ):
+        return None
+    score += 3 * (item.source.page_number == 1 and kind in {"results", "method", "use"})
+    score += 3 * bool(
+        re.search(
+            r"(?i)\b(?:\d+ of \d+|struggle with|is limited by|reaches?|"
+            r"state[ -]of[ -]the[ -]art)\b",
+            item.text,
+        )
+    )
+    score += 1.5 * (item.source.page_number <= 2 and kind == "results")
+    score -= 2 * (
+        kind == "method"
+        and not re.search(r"(?i)\b(?:we|our|the authors|the model|were trained)\b", item.text)
+    )
+    score -= 2 * (
+        kind == "results"
+        and not re.search(
+            r"(?i)\b(?:find|found|achieve|achieves|outperforms?|shows?|results|accuracy|performance)\b",
+            item.text,
+        )
+    )
+    score += 4 * (item.explicit and kind in {"limits", "discussion"})
+    score += 2 * bool(
+        re.search(
+            r"(?i)^(?:we (?:trained|find|evaluate|found)|"
+            r"the authors (?:train|evaluate)|"
+            r"our (?:results|experiments)|experiments on|evaluation on)",
+            item.text,
+        )
+    )
+    score += 1.5 * bool(
+        re.search(r"(?i)\b(?:outperforms?|state of the art|achieves?)\b", item.text)
+    )
+    score -= 2 * bool(re.search(r"(?i)\b(?:this|these|those)\b", item.text))
+    return score
+
+
+def guide(report, overview, *, candidates=None):
     """Prefer explicit research sections. Never invent missing results or limitations."""
     choices = {}
     seen = set()
     lead = overview["text"] if overview else ""
     if lead:
         seen.add(tuple(tokens(lead)))
-    for item in units(report["pages"]):
+    for item in candidates if candidates is not None else units(report["pages"]):
         words = tuple(tokens(item.text))
         if words in seen or not 3 <= len(words) <= 65:
             continue
@@ -138,6 +212,11 @@ def guide(report, overview):
             - 0.5 * int(bool(re.match(r"^(?:These|They|This|It) ", item.text)))
             - 0.4 * int(bool(re.search(r"\b(?:19|20)\d{2}\b", item.text)))
         )
+        if candidates is not None:
+            adjusted = _research_score(item, kind, score)
+            if adjusted is None:
+                continue
+            score = adjusted
         choices.setdefault(kind, []).append((score, item))
     sections = []
     if overview:
@@ -156,7 +235,11 @@ def guide(report, overview):
                 break
         picked.sort(key=lambda p: (p[0].source.page_number, p[0].source.char_start))
         if picked:
-            if kind == "method" and "results" in choices:
+            if candidates is not None and kind == "discussion":
+                title = "Discussion and conclusions"
+            elif candidates is not None and kind == "method":
+                title = "Research approach"
+            elif kind == "method" and "results" in choices:
                 title = "How the authors tested it"
             sections.append(
                 {"heading": title, "kind": kind, "lines": [source_line(u) for u, _ in picked]}

@@ -39,6 +39,7 @@ export type Summary = {
   overview: ReadingLine | null;
   metadata?: Doc["metadata"];
   sections: { kind: string; heading: string; lines: ReadingLine[] }[];
+  outline?: { page: number; heading: string; lines: ReadingLine[] }[];
   prompts: string[];
   terms: { term: string; definition: string }[];
   points: ReadingLine[];
@@ -119,17 +120,53 @@ export function validPaper(file: File) {
     file.size <= maxMiB * 1024 * 1024
   );
 }
-export async function readTemporary(
+async function readPages(
   file: File,
   signal?: AbortSignal,
-): Promise<Paper> {
-  if (!validPaper(file)) throw new Error(fileHint);
+  progress?: (label: string) => void,
+) {
+  // For large PDFs avoid uploading figures and parsing the original a second time.
+  if (file.size >= 1024 * 1024 && globalThis.crypto?.subtle) {
+    progress?.("Opening PDF…");
+    const engine = await import("./extract").catch(() => null);
+    signal?.throwIfAborted();
+    if (engine) {
+      const paper = await engine
+        .extract(file, signal, progress)
+        .catch((e: unknown) => {
+          signal?.throwIfAborted();
+          if (e instanceof engine.PaperLimit) throw e;
+          return null;
+        });
+      signal?.throwIfAborted();
+      if (paper) {
+        progress?.("Building your summary…");
+        const summary = await request<Summary>("/api/summarize-text", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(paper),
+          signal,
+        });
+        return { pages: paper.pages, ...summary };
+      }
+    }
+  }
+  signal?.throwIfAborted();
+  progress?.("Reading PDF on CiteFlow…");
   const form = new FormData();
   form.append("file", file);
-  const { pages, ...summary } = await request<Summary & { pages: string[] }>(
+  return request<Summary & { pages: string[] }>(
     "/api/summarize?include_pages=true",
     { method: "POST", body: form, signal },
   );
+}
+export async function readTemporary(
+  file: File,
+  signal?: AbortSignal,
+  progress?: (label: string) => void,
+): Promise<Paper> {
+  if (!validPaper(file)) throw new Error(fileHint);
+  const { pages, ...summary } = await readPages(file, signal, progress);
   if (!pages.some((text) => text.trim()))
     throw new Error(
       "No selectable text found. Try a text-based PDF instead of a scan.",

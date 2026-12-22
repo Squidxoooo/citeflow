@@ -64,7 +64,7 @@ const reflow = (text: string) =>
 
 export function PageViewer({ view, close }: { view: View; close: () => void }) {
   const [number, setNumber] = useState(view.number);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(view.start === undefined);
   const [zoom, setZoom] = useState(1);
   const [fallback, setFallback] = useState(false);
   const failed = useCallback(() => setFallback(true), []);
@@ -100,7 +100,7 @@ export function PageViewer({ view, close }: { view: View; close: () => void }) {
     scroll.current?.scrollTo(0, 0);
   }, [number, full]);
   const quote =
-    view.number === number
+    view.start !== undefined && view.number === number
       ? reflow(Array.from(page).slice(view.start, view.end).join(""))
       : "";
   return (
@@ -173,25 +173,27 @@ export function PageViewer({ view, close }: { view: View; close: () => void }) {
             {error || quote || "Loading passage…"}
           </blockquote>
         )}
-        <button
-          className="expand-page"
-          onClick={() => {
-            setFull(!full);
-            setNumber(view.number);
-            setZoom(1);
-          }}
-        >
-          {full ? (
-            <>
-              <ChevronLeft size={16} />
-              Back to passage
-            </>
-          ) : (
-            <>
-              Full page <ChevronRight size={16} />
-            </>
-          )}
-        </button>
+        {view.start !== undefined && (
+          <button
+            className="expand-page"
+            onClick={() => {
+              setFull(!full);
+              setNumber(view.number);
+              setZoom(1);
+            }}
+          >
+            {full ? (
+              <>
+                <ChevronLeft size={16} />
+                Back to passage
+              </>
+            ) : (
+              <>
+                Full page <ChevronRight size={16} />
+              </>
+            )}
+          </button>
+        )}
       </div>
     </Dialog>
   );

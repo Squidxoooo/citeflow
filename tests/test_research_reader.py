@@ -161,3 +161,67 @@ def test_real_title_and_source_survive_a_numeric_filename(client):
     response = client.post("/api/summarize", files={"file": ("000234.pdf", data)})
     assert "clustering" in response.json()["metadata"]["title"]
     assert response.json()["source_filename"] == "000234.pdf"
+
+
+def test_section_guide_and_page_scope_on_long_paper(client):
+    pages = [""] * 90
+    pages[0] = (
+        "Abstract\nWe study the effect of irrigation on yields in mountain orchards.\n"
+        "1. Introduction\nThe field trial included orchards across three different regions."
+    )
+    pages[4] = "2. Irrigation Methods\nWe measured seasonal rainfall in twenty independent plots."
+    pages[7] = "accuracy with the best combination of features increased by 90%."
+    pages[14] = "3. Results\nThe team observed that irrigation improved apple yields by 15%."
+    pages[38] = (
+        "4. Discussion and Conclusion\nThe authors conclude that dry summers reduce crop size."
+        "Winter rainfall did not affect the results of the trial."
+    )
+    pages[40] = "References\nThe predictor achieved a misleading success rate of 100%."
+    pages[41] = "The reference list contains many unrelated studies of rainfall."
+    pages[70] = "5. Appendix\nWe evaluated a second set of farm records for missing rain readings."
+    pages[89] = "We measured the final harvest late in the growing season using calibrated scales."
+    data = dict(filename="27352.pdf", pages=pages, fingerprint="a" * 64, title="Mountain Orchards")
+    before = client.get("/api/library").json()
+    response = client.post("/api/summarize-text", json=data)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    summary = response.json()
+    assert "pages" not in summary
+    assert summary["metadata"]["title"] == "Mountain Orchards"
+    assert summary["document_id"] == data["fingerprint"]
+    assert summary["warnings"][0].startswith("Page 2 ")
+    assert client.get("/api/library").json() == before
+    assert [s["page"] for s in summary["outline"]] == [1, 5, 15, 39, 71]
+    assert any(s["kind"] == "discussion" for s in summary["sections"])
+    assert summary["outline"][-1]["lines"][-1]["source"]["page_number"] == 90
+    for group in [*summary["sections"], *summary["outline"]]:
+        for item in group["lines"]:
+            cite = item["source"]
+            n = cite["page_number"]
+            assert n not in {8, 41, 42}
+            assert pages[n - 1][cite["char_start"] : cite["char_end"]] == cite["text"]
+            assert item["text"][0].isupper()
+            if group.get("kind") == "discussion":
+                assert n == 39
+
+
+@pytest.mark.parametrize("pages", [[], ["   "], ["page"] * 501, ["a" * 1_000_001]])
+def test_extracted_summary_enforces_temporary_limits(client, pages):
+    res = client.post(
+        "/api/summarize-text", json={"pages": pages, "filename": "x.pdf", "fingerprint": "b" * 64}
+    )
+    assert res.status_code == 422
+
+
+def test_long_paper_without_headers_uses_page_ranges(client):
+    pages = [""] * 40
+    pages[0] = "We investigate whether rain changes migrate across the coastal plain."
+    pages[14] = "The authors measured the water level in seven wetlands during June."
+    pages[35] = "Birds in northern forests had fewer eggs during the drought."
+    res = client.post(
+        "/api/summarize-text", json={"pages": pages, "filename": "x.pdf", "fingerprint": "a" * 64}
+    )
+    assert res.status_code == 200
+    groups = res.json()["outline"]
+    assert [s["page"] for s in groups] == [1, 13, 33]
+    assert groups[-1]["lines"][0]["source"]["page_number"] == 36

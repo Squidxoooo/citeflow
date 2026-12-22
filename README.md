@@ -2,7 +2,7 @@
 
 [Open CiteFlow](https://citeflow-reader.onrender.com) to discover papers in a small research library, understand their methods and results, and compare the evidence behind two papers. Bring your own PDFs or start with five open-access papers. The models run on CPU without an inference API key.
 
-![CiteFlow topic search and published papers](docs/images/research-desk.png)
+![CiteFlow PDF reader, topic search and published papers](docs/images/research-desk.png)
 
 [See the reader](docs/images/reader.png) · [Read the interview and demo guide](docs/interview-and-demo.md)
 
@@ -24,7 +24,7 @@ Open [CiteFlow](http://localhost:7860) and choose **Hierarchical density based c
 
 Search for a topic such as “Bayesian statistics” or open a text-based PDF up to 50 MiB. Temporary papers can have up to 500 pages and 1,000,000 extracted characters.
 
-- **Summary** groups evidence by the research question, methods, findings, applications and limitations when the paper supports them. Open a page link for the passage and the original page. Key terms come from a small editorial glossary.
+- **Summary** groups evidence by the research question, methods, findings, applications and limitations when the paper supports them. Open a page link for the passage and the original page. For papers with at least 12 pages, **Detailed guide** opens a second reading path when enough passages are available. Jump to a section or enter an original page number to inspect figures, tables and appendices before citing. Text extraction can miss details. Key terms come from a small editorial glossary.
 - **Ask** suggests questions based on the sections it finds. The reader uses short, source-linked answers and supports basic follow-ups. It can miss a fact or choose a related sentence that does not answer the question.
 - **Search** shows matching passages. Open **Advanced** to compare keyword, semantic and hybrid retrieval.
 - **Compare** aligns two papers by section. Pick a suggested library paper or upload a second PDF for temporary comparison. Each column opens its own evidence. Similarity alone cannot establish agreement or a citation relationship.
@@ -32,7 +32,7 @@ Search for a topic such as “Bayesian statistics” or open a text-based PDF up
 
 If the browser already has a compatible on-device language model, **Explain simply** rewrites a cited answer on the device. CiteFlow does not initiate a model download. Each rewrite links back to an existing source and can be switched back. Check it against the PDF, especially for numbers or qualifications. This optional step does not send excerpts to a third-party AI API.
 
-Local Docker Compose saves imported papers in PostgreSQL across restarts. The standalone public image has a read-only library of five papers. It extracts a temporary PDF on the server and deletes the file. The tab keeps the text and sends it with each question or search, so temporary papers never join the shared collection. Refreshing the tab clears them. Use non-sensitive papers. [Deployment and limits](docs/deployment.md)
+Local Docker Compose saves imported papers in PostgreSQL across restarts. The standalone public image has a read-only library of five papers. For temporary PDFs from 1 MiB, compatible browsers extract text locally and send the complete page text, filename, title and file fingerprint to CiteFlow. Small PDFs and fallback uploads are read on the server and the temporary file is deleted. The original stays available in the tab. The tab keeps the text and sends it with each question or search, so temporary papers never join the shared collection. Refreshing the tab clears them. Use non-sensitive papers. [Deployment and limits](docs/deployment.md)
 
 [Download Inside CiteFlow, the applied AI field guide (PDF)](frontend/public/citeflow-field-guide.pdf) · [Editable print source](docs/field-guide.html)
 
