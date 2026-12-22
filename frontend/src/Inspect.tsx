@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { type View, type Bench, request, message, nameOf } from "./api";
 
@@ -40,129 +48,151 @@ export function Dialog({
     </dialog>
   );
 }
-export function PageViewer({
-  view,
-  close,
-  change,
-}: {
-  view: View;
-  close: () => void;
-  change: (v: View) => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const [page, setPage] = useState(""),
-    [error, setError] = useState("");
+const PdfPage = lazy(() =>
+  import("./PdfPage").catch(() => ({
+    default: ({ failed }: { failed: () => void }) => {
+      useEffect(failed, [failed]);
+      return <></>;
+    },
+  })),
+);
+const reflow = (text: string) =>
+  text
+    .replace(/(\p{L})-\s*\n\s*(?=\p{Ll})/gu, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
 
+export function PageViewer({ view, close }: { view: View; close: () => void }) {
+  const [number, setNumber] = useState(view.number);
+  const [full, setFull] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [fallback, setFallback] = useState(false);
+  const failed = useCallback(() => setFallback(true), []);
+  const [page, setPage] = useState("");
+  const [error, setError] = useState("");
+  const url =
+    view.temporary?.url || "/api/library/" + view.doc.document_id + "/pdf";
+  const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let active = true;
-    setExpanded(false);
+    const ac = new AbortController();
     setPage("");
     setError("");
     if (view.temporary) {
       setPage(
-        view.temporary.pages[view.number - 1] ||
-          "This page has no selectable text.",
+        view.temporary.pages[number - 1] || "No selectable text on this page.",
       );
       return;
     }
-    request<{ text: string; status: string }>(
-      "/api/library/" + view.doc.document_id + "/pages/" + view.number,
+    request<{ text: string }>(
+      "/api/library/" + view.doc.document_id + "/pages/" + number,
+      { signal: ac.signal },
     )
       .then((p) => {
-        if (active) setPage(p.text || "[No extractable text on this page.]");
+        if (!ac.signal.aborted)
+          setPage(p.text || "No selectable text on this page.");
       })
       .catch((e) => {
-        if (active) setError(message(e));
+        if (!ac.signal.aborted) setError(message(e));
       });
-    return () => {
-      active = false;
-    };
-  }, [view]);
-  const highlight = useRef<HTMLElement>(null);
+    return () => ac.abort();
+  }, [number, view]);
   useEffect(() => {
-    if (page) highlight.current?.scrollIntoView({ block: "center" });
-  }, [page, view, expanded]);
-  const chars = Array.from(page);
-  const focused = view.start !== undefined && view.end !== undefined;
-  const canExpand = focused && (view.start! > 0 || view.end! < chars.length);
-  // Preserve the original code points around the exact highlighted span.
-  const context = (text: string) =>
-    text.replace(/\n[ \t]*\n+|\s+(?=\d{1,2}[.)]\s+[A-Z]|• )/g, "\n\n");
+    scroll.current?.scrollTo(0, 0);
+  }, [number, full]);
+  const quote =
+    view.number === number
+      ? reflow(Array.from(page).slice(view.start, view.end).join(""))
+      : "";
   return (
-    <Dialog title="Source page" close={close}>
-      <h2 className="paper-name">{nameOf(view.doc)}</h2>
-      <div className="page-controls">
-        <span>
-          Page {view.number} of {view.doc.pages}
-        </span>
-        <button
-          className="icon"
-          disabled={view.number === 1}
-          aria-label="Previous page"
-          onClick={() =>
-            change({
-              doc: view.doc,
-              temporary: view.temporary,
-              number: view.number - 1,
-            })
-          }
-        >
-          <ChevronLeft />
-        </button>
-        <button
-          className="icon"
-          disabled={view.number === view.doc.pages}
-          aria-label="Next page"
-          onClick={() =>
-            change({
-              doc: view.doc,
-              temporary: view.temporary,
-              number: view.number + 1,
-            })
-          }
-        >
-          <ChevronRight />
-        </button>
-        <a
-          href={
-            (view.temporary?.url ||
-              "/api/library/" + view.doc.document_id + "/pdf") +
-            "#page=" +
-            view.number
-          }
-          target="_blank"
-          rel="noreferrer"
-        >
-          Original PDF <ExternalLink size={14} />
-        </a>
-      </div>
-      <div key={view.number} className="page-text">
-        {error ||
-          (page ? (
-            focused ? (
-              <>
-                {expanded && context(chars.slice(0, view.start).join(""))}
-                <mark ref={highlight}>
-                  {chars.slice(view.start, view.end).join("")}
-                </mark>
-                {expanded && context(chars.slice(view.end).join(""))}
-              </>
+    <Dialog title={full ? "Full page" : "Cited passage"} close={close}>
+      <div className="source" data-full={full}>
+        <p className="paper-name">{nameOf(view.doc)}</p>
+        <div className="page-controls">
+          {full && (
+            <button
+              className="icon"
+              aria-label="Previous page"
+              disabled={number === 1}
+              onClick={() => setNumber(number - 1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+          )}
+          <span>
+            Page {number} of {view.doc.pages}
+          </span>
+          {full && (
+            <button
+              className="icon"
+              aria-label="Next page"
+              disabled={number === view.doc.pages}
+              onClick={() => setNumber(number + 1)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          )}
+          {full && !fallback && (
+            <button
+              className="zoom"
+              onClick={() => setZoom(zoom === 1 ? 1.5 : zoom === 1.5 ? 2 : 1)}
+              aria-label="Change zoom"
+            >
+              {zoom * 100}%
+            </button>
+          )}
+          <a href={url + "#page=" + number} target="_blank" rel="noreferrer">
+            Original PDF <ExternalLink size={14} />
+          </a>
+        </div>
+        {full ? (
+          <div className="sheet" ref={scroll}>
+            {fallback ? (
+              <div className="transcript">
+                <p className="notice">
+                  Preview unavailable. Showing extracted text.
+                </p>
+                {error ||
+                  page
+                    .split(/\n\s*\n|(?<=[.!?])\s+(?=[A-Z])/)
+                    .map((s, i) => <p key={i}>{reflow(s)}</p>)}
+              </div>
             ) : (
-              context(page)
-            )
-          ) : (
-            "Loading page…"
-          ))}
-      </div>
-      {page && canExpand && (
+              <Suspense fallback={<p role="status">Opening page…</p>}>
+                <PdfPage
+                  url={url}
+                  number={number}
+                  quote={quote}
+                  zoom={zoom}
+                  failed={failed}
+                />
+              </Suspense>
+            )}
+          </div>
+        ) : (
+          <blockquote className="passage">
+            {error || quote || "Loading passage…"}
+          </blockquote>
+        )}
         <button
           className="expand-page"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => {
+            setFull(!full);
+            setNumber(view.number);
+            setZoom(1);
+          }}
         >
-          {expanded ? "Show passage only" : "Show full page"}
+          {full ? (
+            <>
+              <ChevronLeft size={16} />
+              Back to passage
+            </>
+          ) : (
+            <>
+              Full page <ChevronRight size={16} />
+            </>
+          )}
         </button>
-      )}
+      </div>
     </Dialog>
   );
 }

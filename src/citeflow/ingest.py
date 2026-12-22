@@ -2,10 +2,10 @@
 
 import hashlib
 import json
+import re
 from importlib.metadata import version
-from io import BytesIO
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from pypdf import PdfReader
 
@@ -14,37 +14,81 @@ class IngestionError(ValueError):
     """The source cannot be ingested as a document."""
 
 
-def ingest_pdf(source: Path) -> dict[str, Any]:
-    """Read one PDF, preserving every physical page and any extraction failures.
+class PaperLimit(IngestionError):
+    """A web upload crossed a page or text limit during parsing."""
 
-    The ID hashes the exact bytes parsed. It identifies this file, not a paper
-    across revisions. Empty pages and page-local errors produce a reviewable
-    report; an unreadable document or page tree raises IngestionError.
-    """
+
+def ingest_pdf(source: Path) -> dict[str, Any]:
+    """Read a local PDF, preserving physical pages and any extraction failures."""
     source = Path(source)
     try:
-        pdf_bytes = source.read_bytes()
+        with source.open("rb") as stream:
+            return ingest_stream(stream, source.name)
     except OSError as exc:
         raise IngestionError(f"Cannot read {source.name}: {exc}") from exc
 
-    if not pdf_bytes:
-        raise IngestionError("The input file is empty.")
 
-    # Parsing the same byte buffer that we hash avoids inconsistent provenance
-    # if someone changes the file on disk while this operation is running.
+def ingest_stream(
+    stream: BinaryIO, filename: str, *, max_pages: int | None = None, max_text: int | None = None
+) -> dict[str, Any]:
+    """Hash and parse one seekable stream without a second file-sized buffer."""
+    stream.seek(0)
+    digest = hashlib.sha256()
+    size = 0
+    while block := stream.read(256 * 1024):
+        digest.update(block)
+        size += len(block)
+    if not size:
+        raise IngestionError("The input file is empty.")
+    stream.seek(0)
     try:
-        reader = PdfReader(BytesIO(pdf_bytes), strict=False)
+        reader = PdfReader(stream, strict=False)
+    except Exception as exc:
+        raise IngestionError(f"Cannot parse the PDF ({type(exc).__name__}).") from exc
+    try:
         if reader.is_encrypted:
-            raise IngestionError(
-                "Encrypted PDFs are not supported in milestone 1. Provide an unencrypted copy."
-            )
-        pdf_pages = list(reader.pages)
+            raise IngestionError("Use an unlocked, unencrypted PDF.")
+        if max_pages is not None and len(reader.pages) > max_pages:
+            raise PaperLimit(f"Choose a PDF with up to {max_pages} pages.")
+        return _extract(reader, filename, digest.hexdigest(), size, max_text)
     except IngestionError:
         raise
     except Exception as exc:
-        # PDF libraries can raise several exception types for malformed objects.
-        raise IngestionError(f"Cannot parse the PDF ({type(exc).__name__}): {exc}") from exc
+        raise IngestionError(f"Cannot parse the PDF ({type(exc).__name__}).") from exc
+    finally:
+        reader.close()
 
+
+def paper_metadata(reader, first_page):
+    """Prefer the embedded title. Avoid treating export paths as publication data."""
+    metadata = {}
+    try:
+        title = " ".join((reader.metadata.title or "").split())
+    except Exception:
+        title = ""
+    if (
+        2 <= len(title.split()) <= 44
+        and len(title) <= 260
+        and not re.search(r"(?i)https?://|\\|^(?:microsoft|untitled)|\.(?:pdf|docx?)$", title)
+    ):
+        metadata["title"] = title
+    header = first_page[:900]
+    doi = re.search(r"(?i)(?:doi\.org/|doi:\s*)(10\.\d{4,9}/[-\w./()]+)", header)
+    if doi:
+        metadata["doi"] = doi[1].rstrip(".,")
+    category = re.search(
+        r"(?im)^(editorial|commentary|review article|original research|research article|"
+        r"perspective|case report|research letter|systematic review)[ \t]*$",
+        header,
+    )
+    if category:
+        metadata["category"] = category[1].capitalize()
+    return metadata
+
+
+def _extract(reader, filename, document_id, size, max_text):
+    pdf_pages = reader.pages
+    characters = 0
     if not pdf_pages:
         raise IngestionError("The PDF contains no pages.")
 
@@ -63,6 +107,9 @@ def ingest_pdf(source: Path) -> dict[str, Any]:
             warnings.append(f"Page {page_number}: text extraction failed; inspect the source.")
             continue
 
+        characters += len(text)
+        if max_text is not None and characters > max_text:
+            raise PaperLimit(f"Choose a PDF with up to {max_text:,} extracted characters.")
         status = "ok" if text.strip() else "empty"
         pages.append({"page_number": page_number, "text": text, "status": status, "error": None})
         if status == "empty":
@@ -77,9 +124,10 @@ def ingest_pdf(source: Path) -> dict[str, Any]:
 
     return {
         "schema_version": 1,
-        "document_id": hashlib.sha256(pdf_bytes).hexdigest(),
-        "source_filename": source.name,
-        "source_bytes": len(pdf_bytes),
+        "metadata": paper_metadata(reader, pages[0]["text"]),
+        "document_id": document_id,
+        "source_filename": filename,
+        "source_bytes": size,
         "parser": {
             "name": "pypdf",
             "version": version("pypdf"),

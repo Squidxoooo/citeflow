@@ -99,3 +99,20 @@ class Index:
                         fused[i] += 1 / (60 + rank)
                 ranking = sorted(fused.items(), key=lambda pair: (-pair[1], pair[0]))
         return [Hit(self.passages[i], float(score)) for i, score in ranking[:k]]
+
+
+def shortlist(passages: list[Passage], question: str) -> list[Passage]:
+    """Limit per-request encoding on long, temporary papers.
+
+    Keep the strongest lexical hits plus coverage throughout the paper. If no
+    words match at all, leave full semantic retrieval available.
+    """
+    if len(passages) <= 80:
+        return passages
+    hits = Index(passages).search(question, "bm25", 32)
+    if not hits:
+        return passages
+    selected = {hit.passage.chunk_id for hit in hits}
+    # Uniform samples include both the first and last passage.
+    selected.update(passages[(len(passages) - 1) * i // 15].chunk_id for i in range(16))
+    return [p for p in passages if p.chunk_id in selected]

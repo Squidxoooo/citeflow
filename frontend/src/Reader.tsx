@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
+  Columns2,
   LoaderCircle,
   MessageCircle,
   Search,
@@ -21,79 +22,14 @@ import {
 import { canExplain, explain } from "./explain";
 import { PageViewer } from "./Inspect";
 
+import { Brief, Compare, CitedLine, Papers, type PaperProps } from "./Reading";
 const modes = [
   { id: "summary", label: "Summary", icon: FileText },
   { id: "ask", label: "Ask", icon: MessageCircle },
   { id: "search", label: "Search", icon: Search },
+  { id: "compare", label: "Compare", icon: Columns2 },
 ] as const;
 type Mode = (typeof modes)[number]["id"];
-
-type PaperProps = {
-  paper: Paper;
-  inspect: (view: View) => void;
-};
-
-function CitedLine({
-  paper,
-  inspect,
-  line,
-}: PaperProps & { line: ReadingLine }) {
-  const { page_number, char_start, char_end } = line.source;
-  const index = line.focus ? line.text.indexOf(line.focus) : -1;
-  return (
-    <>
-      {line.focus && index !== -1 ? (
-        <>
-          {line.text.slice(0, index)}
-          <strong>{line.focus}</strong>
-          {line.text.slice(index + line.focus.length)}
-        </>
-      ) : (
-        line.text
-      )}{" "}
-      <button
-        className="page-link"
-        aria-label={`View source on page ${page_number}`}
-        onClick={() =>
-          inspect({
-            doc: paper.doc,
-            temporary: paper.temporary,
-            number: page_number,
-            start: char_start,
-            end: char_end,
-          })
-        }
-      >
-        p. {page_number}
-      </button>
-    </>
-  );
-}
-
-function Brief({ paper, inspect }: PaperProps) {
-  const { overview, points } = paper.summary;
-  return (
-    <>
-      {overview && (
-        <p className="lead">
-          <CitedLine paper={paper} inspect={inspect} line={overview} />
-        </p>
-      )}
-      {points.length > 0 && (
-        <>
-          <h2>Key points</h2>
-          <ul>
-            {points.map((line) => (
-              <li key={line.source.page_number + "-" + line.source.char_start}>
-                <CitedLine paper={paper} inspect={inspect} line={line} />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
-  );
-}
 
 type Turn = { question: string; lines: ReadingLine[] };
 
@@ -133,6 +69,10 @@ function Reply({
   return (
     <article>
       <h2>{question}</h2>
+      <div className="speaker">
+        <img src="/mark.svg" width={21} alt="" />
+        CiteFlow
+      </div>
       {lines.length ? (
         (plain ? [plain] : lines).map((line, j) => (
           <p key={j}>
@@ -141,8 +81,8 @@ function Reply({
         ))
       ) : (
         <p>
-          I couldn’t verify that in this PDF. Try asking about a particular
-          section.
+          I couldn’t verify that in this paper. Try a narrower question or look
+          up a term in Search.
         </p>
       )}
       {device && !!lines.length && (
@@ -174,14 +114,16 @@ function Conversation({ paper, inspect }: PaperProps) {
       form.current.scrollIntoView({ block: "nearest" });
     }
   }, [turns]);
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const previous = turns[turns.length - 1];
   const sample = paper.doc.metadata.paper === "hdbscan";
-  const example = sample
-    ? "Which outlier detector does the hdbscan library support?"
-    : "What is this PDF about?";
+  const prompts = [...paper.summary.prompts];
+  if (sample)
+    prompts.push("Which outlier detector does the hdbscan library support?");
   async function ask(input: string) {
     const question = input.trim();
     if (!question || pending) return;
@@ -197,7 +139,9 @@ function Conversation({ paper, inspect }: PaperProps) {
         }
       : { document_id: paper.doc.document_id };
     try {
+      job.current = new AbortController();
       const { lines } = await request<{ lines: ReadingLine[] }>("/api/chat", {
+        signal: job.current.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -229,11 +173,12 @@ function Conversation({ paper, inspect }: PaperProps) {
         {pending && (
           <article>
             <h2>{pending}</h2>
-            <p role="status">Reading the PDF…</p>
+            <p role="status">Checking the paper…</p>
           </article>
         )}
       </div>
       <form
+        className="compose"
         ref={form}
         onSubmit={(e) => {
           e.preventDefault();
@@ -242,7 +187,7 @@ function Conversation({ paper, inspect }: PaperProps) {
       >
         <div className="chat-label">
           <label htmlFor="ask-paper">
-            {turns.length || pending ? "Follow up" : "Ask about this PDF"}
+            {turns.length || pending ? "Follow up" : "Ask about this paper"}
           </label>
           {!!turns.length && (
             <button
@@ -279,15 +224,41 @@ function Conversation({ paper, inspect }: PaperProps) {
       </form>
       {error && <p role="alert">{error}</p>}
       {!turns.length && !pending && !error && (
-        <button className="example" onClick={() => void ask(example)}>
-          <span>Try</span>
-          {example}
-        </button>
+        <div className="prompts">
+          {prompts.slice(0, 4).map((q) => (
+            <button key={q} onClick={() => void ask(q)}>
+              {q}
+              <ChevronRight size={15} />
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
 }
 
+function preview(value: string, query: string) {
+  const text = value.replace(/\s+/g, " ").trim();
+  const i = text.toLowerCase().indexOf(query.toLowerCase());
+  const first = i < 100 ? 0 : text.lastIndexOf(" ", i - 60) + 1;
+  const end = text.indexOf(" ", Math.max(first + 285, i + query.length));
+  const stop = end < 0 ? text.length : end;
+  return (
+    <>
+      {first > 0 ? "…" : ""}
+      {i >= 0 ? (
+        <>
+          {text.slice(first, i)}
+          <mark>{text.slice(i, i + query.length)}</mark>
+          {text.slice(i + query.length, stop)}
+        </>
+      ) : (
+        text.slice(first, stop)
+      )}
+      {stop < text.length ? "…" : ""}
+    </>
+  );
+}
 function QueryPanel({
   paper,
   docs,
@@ -427,7 +398,7 @@ function QueryPanel({
               const excerpt = "text" in item ? item : p;
               return (
                 <article className="excerpt" key={p.chunk_id}>
-                  <p>{excerpt.text}</p>
+                  <p>{preview(excerpt.text, last)}</p>
                   {doc && (
                     <button
                       className="cite"
@@ -460,32 +431,44 @@ export function Reader({
   paper,
   docs,
   open,
+  initialTopic,
 }: {
   paper?: Paper;
   docs: Doc[];
   open: (doc: Doc) => void;
+  initialTopic?: string;
 }) {
   const [mode, setMode] = useState<Mode>("summary");
+  const [comparing, setComparing] = useState(false);
   const [view, setView] = useState<View | null>(null);
   return (
     <>
       <div role="group" aria-label="Reading tools" className="tabs">
-        {modes.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            aria-pressed={mode === id}
-            onClick={() => setMode(id)}
-            disabled={!paper && !docs.length && id !== "summary"}
-          >
-            <Icon size={17} />
-            {!paper && id === "summary" ? "Papers" : label}
-          </button>
-        ))}
+        {modes
+          .filter((m) => m.id !== "compare" || paper)
+          .map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              aria-pressed={mode === id}
+              onClick={() => {
+                setMode(id);
+                if (id === "compare") setComparing(true);
+              }}
+              disabled={!paper && !docs.length && id !== "summary"}
+            >
+              <Icon size={17} />
+              {!paper && id === "summary"
+                ? "Papers"
+                : !paper && id === "search"
+                  ? "Passages"
+                  : label}
+            </button>
+          ))}
       </div>
       <div hidden={mode !== "summary"}>
         {paper ? (
           <section className="summary">
-            {paper.summary.overview ? (
+            {paper.summary.sections.length ? (
               <Brief paper={paper} inspect={setView} />
             ) : (
               <p>
@@ -503,35 +486,14 @@ export function Reader({
             )}
           </section>
         ) : (
-          <section className="shelf">
-            {!docs.length && (
-              <p>Your library is empty. Open a PDF to get started.</p>
-            )}
-            {docs.map((doc) => (
-              <button
-                className="paper-row"
-                key={doc.document_id}
-                onClick={() => open(doc)}
-              >
-                <FileText size={21} />
-                <span>
-                  {doc.metadata.title || doc.filename}
-                  <small>
-                    {[
-                      doc.metadata.authors,
-                      doc.metadata.year,
-                      doc.pages + (doc.pages === 1 ? " page" : " pages"),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
-                </span>
-                <ChevronRight size={18} />
-              </button>
-            ))}
-          </section>
+          <Papers docs={docs} open={open} initialTopic={initialTopic} />
         )}
       </div>
+      {paper && comparing && (
+        <div hidden={mode !== "compare"}>
+          <Compare docs={docs} paper={paper} inspect={setView} />
+        </div>
+      )}
       {(["ask", "search"] as const).map((tool) => (
         <div key={tool} hidden={mode !== tool}>
           {tool === "ask" && paper ? (
@@ -546,9 +508,7 @@ export function Reader({
           )}
         </div>
       ))}
-      {view && (
-        <PageViewer view={view} change={setView} close={() => setView(null)} />
-      )}
+      {view && <PageViewer view={view} close={() => setView(null)} />}
     </>
   );
 }

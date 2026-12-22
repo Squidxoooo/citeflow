@@ -7,8 +7,10 @@ from collections import Counter
 import numpy as np
 
 from citeflow.answer import locate
+from citeflow.brief import CUES
+from citeflow.paper_text import STOP, line, readable, sentences
 from citeflow.retrieval import tokens
-from citeflow.summary import STOP, line, readable, sentences, summarize
+from citeflow.summary import summarize
 
 DOCUMENT = r"(?:(?:this|the|my|your) )?(?:pdf|paper|document|article|report|file|study)|this|it"
 TOPIC = (
@@ -35,9 +37,96 @@ def normalize(question: str):
     return re.sub(r" (?:please|in (?:simple|plain) (?:terms|language|english|words))$", "", text)
 
 
+# Only whole, generic prompts can skip semantic search. A specific question like
+# "What were the findings about children?" must retain its subject.
+SECTION_QUESTIONS = {
+    "method": (
+        r"how (?:does|did) (?:it|this|the (?:method|approach|model|algorithm|tool)) work|"
+        r"how (?:did (?:they|the authors) do (?:it|this)|was (?:this|the study) done)|"
+        r"(?:what|which) (?:method|methods|approach) (?:did they use|was used|were used)"
+    ),
+    "results": (
+        r"what (?:were|are) (?:the )?(?:main |key )?(?:findings|results|outcomes)|"
+        r"what did (?:they|the authors|the study) find"
+    ),
+    "limits": (
+        r"(?:what (?:are|were) (?:the |its |this study s )?|any |are there any )?"
+        r"(?:limitations|weaknesses|caveats|limitations of (?:this|the) study)"
+    ),
+    "use": r"what (?:could|can) i use (?:it|this) for|what can (?:it|this) do",
+    "discussion": r"why (?:do these findings|does (?:that|this|it)) matter",
+}
+
+
+# A matching topic alone cannot establish performance. Require the right kind
+# of evidence and a literal subject match when the reader supplies a name.
+METRIC = (
+    r"how many (?:questions |items |cases )?did (.+?) (?:get right|answer correctly)|"
+    r"how (?:well|accurately) did (.+?) (?:perform|do)|"
+    r"what (?:is|was) (.+?) s (?:score|accuracy)|"
+    r"what (?:is|was) the (?:accuracy|score) of (.+?)|"
+    r"how accurate (?:is|was) (.+)"
+)
+DESIGN = (
+    r"how did (?:they|the authors|the researchers) (?:test|evaluate|assess) (.+)|"
+    r"how (?:is|was) (.+) (?:tested|evaluated|assessed)|how does (.+) work"
+)
+
+
+def targeted_answer(report, prompt):
+    metric = re.fullmatch(METRIC, prompt)
+    match = metric or re.fullmatch(DESIGN, prompt)
+    if not match:
+        return None
+    subject = next(value for value in match.groups() if value)
+    generic = subject in {"it", "this", "the model", "the tool", "the system"}
+    brief = summarize(report)
+    for section in brief["sections"]:
+        if section["kind"] != ("results" if metric else "method"):
+            continue
+        for item in section["lines"]:
+            text = item["text"]
+            if metric and not re.search(
+                r"\b(?:correct|accuracy|accurate|scored?|success rate|answered correctly)\b",
+                text,
+                re.I,
+            ):
+                continue
+            context = text
+            if not metric and brief["overview"] and re.match(r"^It ", text):
+                context = brief["overview"]["text"]
+            if generic or re.search(rf"\b{re.escape(subject)}\b", " ".join(tokens(context))):
+                return [item]
+    return [] if metric else None
+
+
+def section_answer(report, prompt):
+    target = next(
+        (key for key, pattern in SECTION_QUESTIONS.items() if re.fullmatch(pattern, prompt)),
+        None,
+    )
+    if not target:
+        return None
+    brief = summarize(report)
+    for section in brief["sections"]:
+        if section["kind"] == target:
+            return section["lines"]
+    # A one-sentence result may already have been chosen as the lead.
+    lead = brief["overview"]
+    if lead and re.search(CUES[target], lead["text"], re.I):
+        return [lead]
+    return []
+
+
 def overview_reply(report, question, previous):
     """Return None for topical questions so they go through semantic retrieval."""
     prompt = normalize(question)
+    section = section_answer(report, prompt)
+    if section is not None:
+        return section
+    targeted = targeted_answer(report, prompt)
+    if targeted is not None:
+        return targeted
     follow = prompt in MORE and OVERVIEW.fullmatch(normalize(previous))
     if not follow and not OVERVIEW.fullmatch(prompt):
         return None
@@ -50,6 +139,9 @@ def overview_reply(report, question, previous):
         return brief["points"][1:]
     if "key " in prompt and brief["points"]:
         return brief["points"]
+    for section in brief["sections"]:
+        if section["kind"] == "results":
+            return [brief["overview"], section["lines"][0]]
     return [brief["overview"], *brief["points"][:1]]
 
 
@@ -117,20 +209,33 @@ def _rank(index, pages, question, previous):
 
 def answer_document(index, reader, pages, question, previous=""):
     """Keep evidence intact when a generated short answer cannot be verified."""
+    prompt = normalize(question)
     candidates = _rank(index, pages, question, previous)
+    if re.search(r"\b(?:different|differ|compare|difference|unlike)\b", prompt):
+        candidates = [
+            c
+            for c in candidates
+            if re.search(
+                r"\b(?:unlike|compared|than|different|whereas|contrast|versus|vs)\b", c.text, re.I
+            )
+        ]
+    years = set(re.findall(r"\b(?:19|20)\d{2}\b", prompt))
+    if years:
+        candidates = [c for c in candidates if years.issubset(tokens(c.text))]
     if not candidates:
         return []
     result = line(candidates[0])
     text = result["text"]
     # A topic match alone does not establish a number, attribution or price.
     for intent, evidence in (
+        (r"\bpass rate\b", r"pass|success rate"),
         (r"how (?:many|much)|what year|when (?:did|was)", r"\d|\b(?:one|two|three|four|five)\b"),
         (r"\b(?:price|costs?|pricing|revenue|budget)\b", r"[$€£₹]|price|cost|revenue|budget"),
         (r"\b(?:invented|created|wrote|authored|founded)\b", r"invent|creat|wrote|author|found"),
     ):
         if re.search(intent, question, re.I) and not re.search(evidence, text, re.I):
             return []
-    # The model can draw attention to a short phrase, never supply unsupported facts.
+    # Only emphasize a short phrase present in the linked text.
     prediction = reader.generate(question, text)
     match = locate(text, prediction)
     if (
@@ -139,5 +244,13 @@ def answer_document(index, reader, pages, question, previous=""):
         and len(match.group().split()) <= 10
         and set(tokens(prediction)) - set(tokens(question)) - IGNORED
     ):
-        result["focus"] = match.group()
+        phrase = match.group()
+        # Put short supported identifiers first. Never promote a negated or hedged match.
+        if (
+            re.fullmatch(r"[A-Z][A-Z0-9-]{1,24}", phrase)
+            and prompt.startswith(("which ", "what "))
+            and not re.search(r"\b(?:no|not|never|without|might|may|could|unlike)\b", text, re.I)
+        ):
+            result["text"] = phrase + "."
+        result["focus"] = phrase
     return [result]

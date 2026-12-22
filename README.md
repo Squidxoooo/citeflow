@@ -1,8 +1,8 @@
 # CiteFlow
 
-CiteFlow is a research-paper workspace that answers questions with inspectable PDF evidence. Ask about one paper or compare two, then open a citation to see the words the model used on the original physical page. Five open-access papers ship with the app. The models run on CPU with no inference API key.
+[Open CiteFlow](https://citeflow-reader.onrender.com) to discover papers in a small research library, understand their methods and results, and compare the evidence behind two papers. Bring your own PDFs or start with five open-access papers. The models run on CPU without an inference API key.
 
-![CiteFlow PDF upload and sample paper](docs/images/research-desk.png)
+![CiteFlow topic search and published papers](docs/images/research-desk.png)
 
 [See the reader](docs/images/reader.png) · [Read the interview and demo guide](docs/interview-and-demo.md)
 
@@ -18,16 +18,17 @@ From this checkout, start Docker Compose. The first build downloads the pinned d
 docker compose up --build -d
 ```
 
-Open [CiteFlow](http://localhost:7860) and choose **Try a sample paper**. Open **Ask** and select **Which outlier detector does the hdbscan library support?** Choose **p. 1** to inspect the source sentence. Select **Show full page** for the surrounding text. [Interactive API docs](http://localhost:7860/docs)
+Open [CiteFlow](http://localhost:7860) and choose **Hierarchical density based clustering**. Open **Ask** and select **Which outlier detector does the hdbscan library support?** Choose **p. 1** to inspect the source sentence. Select **Full page** to check the original layout and figures. [Interactive API docs](http://localhost:7860/docs)
 
 ## Read your own paper
 
-Drop a text-based PDF (up to 8 MiB) or choose a file.
+Search for a topic such as “Bayesian statistics” or open a text-based PDF up to 50 MiB. Temporary papers can have up to 500 pages and 1,000,000 extracted characters.
 
-- **Summary** opens with a main idea and up to three key points. Page links reveal the unedited source.
-- **Ask** accepts an overview question such as “What is this PDF explaining?” and short follow-ups. It finds relevant sentences within that document. It can miss a fact or choose a related sentence that does not answer the question.
+- **Summary** groups evidence by the research question, methods, findings, applications and limitations when the paper supports them. Open a page link for the passage and the original page. Key terms come from a small editorial glossary.
+- **Ask** suggests questions based on the sections it finds. The reader uses short, source-linked answers and supports basic follow-ups. It can miss a fact or choose a related sentence that does not answer the question.
 - **Search** shows matching passages. Open **Advanced** to compare keyword, semantic and hybrid retrieval.
-- **Library** compares papers with the original short-answer model. The saved evaluation describes that library workflow.
+- **Compare** aligns two papers by section. Pick a suggested library paper or upload a second PDF for temporary comparison. Each column opens its own evidence. Similarity alone cannot establish agreement or a citation relationship.
+- **Library** finds papers by topic. Its Ask tab uses the original short-answer model. The saved benchmark describes that workflow.
 
 If the browser already has a compatible on-device language model, **Explain simply** rewrites a cited answer on the device. CiteFlow does not initiate a model download. Each rewrite links back to an existing source and can be switched back. Check it against the PDF, especially for numbers or qualifications. This optional step does not send excerpts to a third-party AI API.
 
@@ -42,7 +43,7 @@ Local Docker Compose saves imported papers in PostgreSQL across restarts. The st
 | Ingest | pypdf, SHA-256, physical pages, fixed 1,000-character windows with 150-character overlap | Original file, review warnings, page-local offsets |
 | Retrieve | BM25 inverted index, masked-mean MiniLM embeddings, normalized FAISS inner-product search, reciprocal rank fusion | Top passages under each method |
 | Read | Sentence scoring and quantized FLAN-T5-small with greedy decoding | Short answers per paper or an abstention |
-| Verify | Match generated text to a source substring and recover its exact offsets | Highlighted quote on the extracted page with a link to the original PDF |
+| Verify | Match generated text to a source substring and recover its exact offsets | Cited passage and original PDF page with a best-effort highlight |
 | Serve | FastAPI, PostgreSQL, React and TypeScript in a single app plus a database | Library, research desk, evaluation panel and API |
 
 The semantic encoder and generative reader use pretrained weights. The code implements scoring, rank fusion, pooling, decoding, evidence checks and evaluation locally. [Code and mathematics walkthrough](docs/system-guide.md)
@@ -99,4 +100,4 @@ Run `python evaluation/diagnose.py` to inspect the saved development failures of
 - [Docker deployment and public hosting](docs/deployment.md)
 - [Project roadmap and milestone history](docs/roadmap.md)
 
-![CiteFlow citation inspector highlighting the answer on its extracted page](docs/images/citation.png)
+![CiteFlow original PDF view with the cited passage highlighted](docs/images/citation.png)

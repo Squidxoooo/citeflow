@@ -17,14 +17,15 @@ from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
 from citeflow.chat import answer_document, overview_reply
 from citeflow.chunking import ChunkingError, page_windows
-from citeflow.ingest import IngestionError, ingest_pdf
+from citeflow.ingest import IngestionError, PaperLimit, ingest_stream
 from citeflow.models import FlanReader, MiniLM, low_memory
-from citeflow.retrieval import Index, Method, Passage
+from citeflow.retrieval import Index, Method, Passage, shortlist
 from citeflow.store import Library
 from citeflow.summary import summarize
 
+MAX_MIB = 50
 MAX_PAGES = 500
-MAX_TEXT = 500_000
+MAX_TEXT = 1_000_000
 
 
 class TemporaryPaper(BaseModel):
@@ -37,7 +38,7 @@ class TemporaryPaper(BaseModel):
     @classmethod
     def limit_text(cls, pages):
         if sum(map(len, pages)) > MAX_TEXT or not any(p.strip() for p in pages):
-            raise ValueError("Provide up to 500,000 characters of selectable text.")
+            raise ValueError("Provide up to 1,000,000 characters of selectable text.")
         return pages
 
     def passages(self):
@@ -114,6 +115,12 @@ def create_app():
             if query.temporary is not None:
                 # Never insert a visitor's text or embeddings into the shared cache.
                 passages = query.temporary.passages()
+                if isinstance(query, Query) and query.method == "bm25":
+                    return Index(passages)
+                if isinstance(query, Chat):
+                    passages = shortlist(passages, f"{query.question} {query.previous}")
+                elif isinstance(query, Query) and query.method == "hybrid":
+                    passages = shortlist(passages, query.question)
                 if encoder is None:
                     encoder = MiniLM()
                 return Index(passages, encoder)
@@ -142,13 +149,17 @@ def create_app():
     def documents():
         return {"documents": library.documents(), "uploads_enabled": uploads}
 
-    @contextmanager
-    def uploaded_pdf(file: UploadFile):
+    def validate_file(file: UploadFile):
         filename = Path((file.filename or "").replace("\\", "/")).name
         if not filename.lower().endswith(".pdf"):
             raise HTTPException(422, "Choose a PDF file.")
-        if file.size is None or file.size > 8 * 1024 * 1024:
-            raise HTTPException(413, "PDF uploads are limited to 8 MiB.")
+        if file.size is None or file.size > MAX_MIB * 1024 * 1024:
+            raise HTTPException(413, f"PDF uploads are limited to {MAX_MIB} MiB.")
+        return filename
+
+    @contextmanager
+    def uploaded_pdf(file: UploadFile):
+        filename = validate_file(file)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / filename
             with path.open("wb") as target:
@@ -165,16 +176,17 @@ def create_app():
     @app.post("/api/summarize")
     def temporary_summary(file: UploadFile, response: Response, include_pages: bool = False):
         response.headers["Cache-Control"] = "no-store"
-        with heavy_work, uploaded_pdf(file) as path:
-            report = ingest_pdf(path)
-            pages = [page["text"] for page in report["pages"]]
-            if len(pages) > MAX_PAGES or sum(map(len, pages)) > MAX_TEXT:
-                raise HTTPException(
-                    413, "Use a shorter PDF (up to 500 pages and 500,000 characters)."
-                )
+        filename = validate_file(file)
+        with heavy_work:
+            try:
+                report = ingest_stream(file.file, filename, max_pages=MAX_PAGES, max_text=MAX_TEXT)
+            except PaperLimit as exc:
+                raise HTTPException(413, str(exc)) from exc
+            except IngestionError as exc:
+                raise HTTPException(422, str(exc)) from exc
             result = summarize(report)
             if include_pages:
-                result["pages"] = pages
+                result["pages"] = [page["text"] for page in report["pages"]]
             return result
 
     @app.get("/api/library/{doc}/summary")
@@ -209,6 +221,27 @@ def create_app():
         with heavy_work:
             hits = index(query).search(query.question, query.method, query.k)
         return {"hits": [asdict(h) for h in hits]}
+
+    @app.post("/api/related")
+    def related(query: Question, response: Response):
+        """Rank other papers by the best matching passage for a short topic or abstract."""
+        response.headers["Cache-Control"] = "no-store"
+        if query.temporary is not None:
+            raise HTTPException(422, "Provide a short topic and an optional ID to exclude.")
+        with heavy_work:
+            corpus = index(Question(question=query.question))
+            hits = corpus.search(query.question, "dense", min(60, len(corpus.passages) or 1))
+            seen = {query.document_id}
+            matches = []
+            for hit in hits:
+                doc = hit.passage.document_id
+                if doc in seen or hit.score < 0.30:
+                    continue
+                seen.add(doc)
+                matches.append(asdict(hit))
+                if len(matches) == 5:
+                    break
+        return {"hits": matches}
 
     @app.post("/api/chat")
     def chat(query: Chat, response: Response):
