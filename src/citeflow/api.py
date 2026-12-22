@@ -17,7 +17,7 @@ from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
 from citeflow.chat import answer_document, overview_reply
 from citeflow.chunking import ChunkingError, page_windows
-from citeflow.ingest import IngestionError, PaperLimit, ingest_stream
+from citeflow.ingest import IngestionError, PaperLimit, ingest_stream, text_metadata
 from citeflow.models import FlanReader, MiniLM, low_memory
 from citeflow.retrieval import Index, Method, Passage, shortlist
 from citeflow.store import Library
@@ -47,6 +47,14 @@ class TemporaryPaper(BaseModel):
             for number, text in enumerate(self.pages, start=1)
             for window in page_windows("temporary", number, text)
         ]
+
+
+class ExtractedPaper(TemporaryPaper):
+    """Client-provided identity is for duplicate detection only, never a library lookup."""
+
+    model_config = ConfigDict(extra="forbid")
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    title: str = Field(default="", max_length=260)
 
 
 class Question(BaseModel):
@@ -188,6 +196,25 @@ def create_app():
             if include_pages:
                 result["pages"] = [page["text"] for page in report["pages"]]
             return result
+
+    @app.post("/api/summarize-text")
+    def text_summary(paper: ExtractedPaper, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        with heavy_work:
+            pages = [{"page_number": i, "text": text} for i, text in enumerate(paper.pages, 1)]
+            return summarize(
+                {
+                    "source_filename": paper.filename,
+                    "document_id": paper.fingerprint,
+                    "metadata": text_metadata(paper.title, paper.pages[0]),
+                    "pages": pages,
+                    "warnings": [
+                        f"Page {i} has no selectable text."
+                        for i, text in enumerate(paper.pages, 1)
+                        if not text.strip()
+                    ],
+                }
+            )
 
     @app.get("/api/library/{doc}/summary")
     def saved_summary(doc: str):

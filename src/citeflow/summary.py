@@ -6,6 +6,7 @@ from collections import Counter
 from dataclasses import asdict
 
 from citeflow.brief import PROMPTS, glossary, guide
+from citeflow.outline import MIN_PAGES, complete, long_guide
 from citeflow.paper_text import AIM, DEPENDENT, STOP, line, readable, sentences
 from citeflow.retrieval import tokens
 
@@ -48,6 +49,7 @@ def _cosine(unit_a, unit_b):
 
 def summarize(report):
     """Rank representative sentences by centroid similarity and redundancy."""
+    long = len(report["pages"]) >= MIN_PAGES
     candidates = []
     counts = []
     display_texts = []
@@ -55,7 +57,8 @@ def summarize(report):
     for sentence in sentences(report["pages"]):
         display = readable(sentence.text)
         if (
-            display.isupper()
+            (long and not complete(display))
+            or display.isupper()
             or len(display) > 310
             or not 3 <= len(display.split()) <= 44
             or display.count("(") != display.count(")")
@@ -89,6 +92,16 @@ def summarize(report):
     centrality = [_cosine(v, centroid) / norm for v in vectors]
     selected = []
     priority = [_priority(t, i) for i, t in enumerate(display_texts)]
+    if long:
+        for i, sentence in enumerate(candidates):
+            if sentence.page_number == 1:
+                priority[i] += 0.8
+                if re.match(
+                    r"^(?:The authors (?:train|show|propose)|"
+                    r"This (?:report|paper) (?:presents|introduces))",
+                    display_texts[i],
+                ):
+                    priority[i] += 0.7
     remaining = list(range(n))
     redundancy = [0.0] * n
     # Keep the legacy points field compact for existing API consumers.
@@ -122,7 +135,8 @@ def summarize(report):
 
     points = [line(candidates[i]) for i in sorted(selected[1:])]
     lead = line(candidates[selected[0]]) if selected else None
-    sections = guide(report, lead)
+    main, outline = long_guide(report["pages"]) if long else (None, [])
+    sections = guide(report, lead, candidates=main)
     return {
         "document_id": report["document_id"],
         "metadata": report.get("metadata", {}),
@@ -130,6 +144,7 @@ def summarize(report):
         "excerpts": [asdict(candidates[i]) for i in sorted(selected[:3])],
         "overview": lead,
         "sections": sections,
+        "outline": outline,
         "terms": glossary(sections, report.get("metadata", {}).get("title", "")),
         "prompts": [PROMPTS[x["kind"]] for x in sections if x["kind"] in PROMPTS],
         "points": points,

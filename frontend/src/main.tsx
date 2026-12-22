@@ -48,6 +48,7 @@ function App() {
   const [loading, setLoading] = useState("");
   const [topic, setTopic] = useState("");
   const [dragging, setDragging] = useState(false);
+  const job = useRef<AbortController | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const docs = library?.documents ?? [];
@@ -125,7 +126,9 @@ function App() {
       return;
     }
     setError("");
-    setLoading("Reading your paper…");
+    const controller = new AbortController();
+    if (!saves) job.current = controller;
+    setLoading(saves ? "Saving paper…" : "Reading your paper…");
     try {
       if (saves) {
         const form = new FormData();
@@ -141,12 +144,13 @@ function App() {
           throw new Error("The paper was saved. Reopen it from your library.");
         await openSaved(doc);
       } else {
-        setPaper(await readTemporary(file));
+        setPaper(await readTemporary(file, controller.signal, setLoading));
         setScreen("paper");
       }
     } catch (e) {
-      setError(message(e));
+      if (!controller.signal.aborted) setError(message(e));
     } finally {
+      job.current = null;
       setLoading("");
     }
   }
@@ -185,9 +189,90 @@ function App() {
               Make sense of <em>research papers.</em>
             </h1>
             <p className="subtitle">
-              Discover papers in the library, check the evidence behind each
-              finding, and compare studies side by side.
+              Read the main findings, check the evidence on each page and
+              compare studies side by side.
             </p>
+            <input
+              hidden
+              ref={picker}
+              type="file"
+              accept=".pdf,application/pdf"
+              aria-label="Upload PDF"
+              onChange={(e) => {
+                void upload(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            {loading && job.current ? (
+              <div className="drop processing">
+                <img src="/papers.svg" width="104" height="74" alt="" />
+                <strong role="status">{loading}</strong>
+                <button
+                  className="cancel-read"
+                  onClick={() => job.current?.abort()}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={"drop" + (dragging ? " dragging" : "")}
+                disabled={locked}
+                aria-label="Open a research paper"
+                aria-describedby="limits"
+                onClick={() => picker.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "copy";
+                  setDragging(true);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                    setDragging(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  void upload(e.dataTransfer.files);
+                }}
+              >
+                <img
+                  src="/papers.svg"
+                  width="104"
+                  height="74"
+                  alt=""
+                  draggable={false}
+                />
+                <span className="drop-copy">
+                  <strong>
+                    {dragging
+                      ? "Release to open"
+                      : "Drop a research paper here"}
+                  </strong>
+                  <span id="limits">
+                    PDF with selectable text · Up to {maxMiB} MB
+                  </span>
+                </span>
+                <span className="primary">
+                  {locked ? <LoaderCircle className="spin" /> : <Upload />}
+                  {loading ||
+                    (!library
+                      ? error
+                        ? "Unavailable"
+                        : "Connecting…"
+                      : "Choose paper")}
+                </span>
+              </button>
+            )}
+            {error && (
+              <div role="alert">
+                {error}{" "}
+                {!library && (
+                  <button onClick={() => void refresh()}>Retry</button>
+                )}
+              </div>
+            )}
             <form
               className="discover"
               onSubmit={(e) => {
@@ -204,69 +289,11 @@ function App() {
                 maxLength={500}
                 onChange={(e) => setTopic(e.target.value)}
               />
-              <button disabled={locked} className="primary">
+              <button disabled={locked || !topic.trim()} className="find-topic">
                 Search
                 <ArrowRight size={16} />
               </button>
             </form>
-            <input
-              hidden
-              ref={picker}
-              type="file"
-              accept=".pdf,application/pdf"
-              aria-label="Upload PDF"
-              onChange={(e) => {
-                void upload(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              className={"drop" + (dragging ? " dragging" : "")}
-              disabled={locked}
-              aria-label="Open a research paper"
-              aria-describedby="limits"
-              onClick={() => picker.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "copy";
-                setDragging(true);
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null))
-                  setDragging(false);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                void upload(e.dataTransfer.files);
-              }}
-            >
-              <img
-                src="/papers.svg"
-                width="104"
-                height="74"
-                alt=""
-                draggable={false}
-              />
-              <span className="drop-copy">
-                <strong>
-                  {dragging ? "Release to open" : "Drop a research paper here"}
-                </strong>
-                <span id="limits">
-                  PDF with selectable text · Up to {maxMiB} MB
-                </span>
-              </span>
-              <span className="upload-button">
-                {locked ? <LoaderCircle className="spin" /> : <Upload />}
-                {loading ||
-                  (!library
-                    ? error
-                      ? "Unavailable"
-                      : "Connecting…"
-                    : "Choose paper")}
-              </span>
-            </button>
             <Samples
               docs={docs}
               locked={locked}
@@ -340,7 +367,7 @@ function App() {
             )}
           </div>
         )}
-        {error && (
+        {screen !== "home" && error && (
           <div role="alert">
             {error}{" "}
             {!library && <button onClick={() => void refresh()}>Retry</button>}
@@ -365,10 +392,10 @@ function App() {
           <span className="privacy">
             <LockKeyhole size={14} />
             {!library
-              ? "PDF processing runs on the server."
+              ? "Connecting to CiteFlow…"
               : saves
                 ? "Uploads are saved to this workspace’s library."
-                : "The server deletes your PDF after processing."}
+                : "Temporary papers stay out of the shared library."}
           </span>
           <div className="foot-links">
             <button onClick={() => setDialog("evaluation")}>Benchmark</button>
@@ -393,9 +420,10 @@ function App() {
             </p>
             <h3>Read the summary</h3>
             <p>
-              Read the main idea, methods and findings where available. Select a
-              page link to check the exact wording. Choose Full page to see
-              figures and tables in their original layout.
+              Start with the overview. Longer papers also have a section guide
+              when enough text is available. Select a page link to check the
+              exact wording. Choose Full page to see figures and tables in their
+              original layout.
             </p>
             <h3>Ask or search</h3>
             <p>
@@ -413,7 +441,7 @@ function App() {
             <p>
               {saves
                 ? "This workspace saves PDFs and extracted text in its shared library."
-                : "The server extracts text and deletes the temporary file. Your tab holds the pages and sends their text back for each question or search. Compare sends a short topic from your paper to CiteFlow. Closing or refreshing clears the paper. Temporary files can contain up to 500 pages and 1,000,000 characters."}{" "}
+                : "For large PDFs, your browser extracts the text and sends it to CiteFlow with the filename, title and file fingerprint. For small files or if local extraction fails, CiteFlow reads the PDF on the server and deletes the temporary file. Your tab holds the pages and sends their text back for each question or search. Compare sends a short topic from your paper to CiteFlow. Closing or refreshing clears the paper. Temporary files can contain up to 500 pages and 1,000,000 characters."}{" "}
               Questions and papers stay between your browser and CiteFlow. Avoid
               sensitive documents.
             </p>
