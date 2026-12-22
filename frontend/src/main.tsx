@@ -343,7 +343,7 @@ function App() {
         {paper && (
           <div hidden={screen !== "paper"}>
             <Reader
-              key={paper.doc.document_id}
+              key={paper.temporary?.url ?? paper.doc.document_id}
               paper={paper}
               docs={docs}
               open={open}
@@ -385,14 +385,14 @@ function App() {
             </p>
             <h3>Read the summary</h3>
             <p>
-              See up to three sentences selected from the paper. Select a page
-              number to check the highlighted text in context.
+              Start with the main idea and a few key points. Select a page
+              number to see the original wording, then expand for more context.
             </p>
             <h3>Ask or search</h3>
             <p>
-              Ask a specific question for a short answer, or search for related
-              passages. Check the source before relying on an answer. Open
-              Library to compare papers.
+              Ask for an overview or a detail, then follow up. Answers use the
+              open PDF and can be wrong. Check the page links. Use Search to
+              find passages or open Library to compare papers.
             </p>
             <h3>What happens to my PDF?</h3>
             <p>

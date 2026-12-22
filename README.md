@@ -18,11 +18,18 @@ From this checkout, start Docker Compose. The first build downloads the pinned d
 docker compose up --build -d
 ```
 
-Open [CiteFlow](http://localhost:7860) and choose **Try a sample paper**. Open **Ask** and select **Which outlier detector does the hdbscan library support?** Choose **Page 1** under the answer to see “GLOSH” highlighted in context. [Interactive API docs](http://localhost:7860/docs)
+Open [CiteFlow](http://localhost:7860) and choose **Try a sample paper**. Open **Ask** and select **Which outlier detector does the hdbscan library support?** Choose **p. 1** to inspect the source sentence. Select **Show full page** for the surrounding text. [Interactive API docs](http://localhost:7860/docs)
 
 ## Read your own paper
 
-Drop a text-based PDF (up to 8 MiB) or choose a file. **Summary** selects up to three original sentences with page citations. **Ask** returns a short quote when it can find supporting text. **Search** shows related passages. The **Advanced** menu lets you compare hybrid, keyword and semantic search. The reader stays within the open paper. Select **Library** to ask or search across the collection.
+Drop a text-based PDF (up to 8 MiB) or choose a file.
+
+- **Summary** opens with a main idea and up to three key points. Page links reveal the unedited source.
+- **Ask** accepts an overview question such as “What is this PDF explaining?” and short follow-ups. It finds relevant sentences within that document. It can miss a fact or choose a related sentence that does not answer the question.
+- **Search** shows matching passages. Open **Advanced** to compare keyword, semantic and hybrid retrieval.
+- **Library** compares papers with the original short-answer model. The saved evaluation describes that library workflow.
+
+If the browser already has a compatible on-device language model, **Explain simply** rewrites a cited answer on the device. CiteFlow does not initiate a model download. Each rewrite links back to an existing source and can be switched back. Check it against the PDF, especially for numbers or qualifications. This optional step does not send excerpts to a third-party AI API.
 
 Local Docker Compose saves imported papers in PostgreSQL across restarts. The standalone public image has a read-only library of five papers. It extracts a temporary PDF on the server and deletes the file. The tab keeps the text and sends it with each question or search, so temporary papers never join the shared collection. Refreshing the tab clears them. Use non-sensitive papers. [Deployment and limits](docs/deployment.md)
 
