@@ -24,7 +24,7 @@ def test_reject_ambiguous_or_invalid_scope(client):
         {"document_id": "a" * 64, "temporary": paper},
         {"temporary": {**paper, "pages": [" ", ""]}},
         {"temporary": {**paper, "pages": ["x"] * 501}},
-        {"temporary": {**paper, "pages": ["x" * 500001]}},
+        {"temporary": {**paper, "pages": ["x" * 1_000_001]}},
         {"document": "unknown"},
     ]:
         assert client.post("/api/search", json=question | invalid).status_code == 422

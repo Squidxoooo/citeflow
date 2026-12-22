@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-Milestones 1–7 below are implemented on the research-workspace branch. The [README](../README.md) covers the runnable app, sample results and local setup. The [experiment log](system-guide.md) explains what retrieval and reader evaluation showed. The public Docker demo loads its five bundled papers in memory. The writable Compose workspace uses PostgreSQL. The broader discovery features from the original vision remain possible future projects.
+Milestones 1–7 below are implemented on the research-workspace branch. The [README](../README.md) covers the runnable app, sample results and local setup. The [experiment log](system-guide.md) explains what retrieval and reader evaluation showed. The public Docker demo loads its five bundled papers in memory. The writable Compose workspace uses PostgreSQL. Library topic search, related-paper suggestions and side-by-side comparison are available. External literature discovery and verified citation graphs remain future work.
 
 ## Original milestone plan
 

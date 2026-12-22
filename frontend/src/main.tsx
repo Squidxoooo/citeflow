@@ -8,11 +8,18 @@ import {
   LoaderCircle,
   LockKeyhole,
   Upload,
+  ArrowLeft,
+  Search,
+  ArrowRight,
 } from "lucide-react";
 import {
   type Doc,
   type Paper,
   type Summary,
+  readTemporary,
+  validPaper,
+  fileHint,
+  maxMiB,
   message,
   nameOf,
   request,
@@ -25,6 +32,8 @@ import "@fontsource/dm-sans/latin-500.css";
 import "@fontsource/dm-sans/latin-600.css";
 import "@fontsource/dm-sans/latin-700.css";
 import "@fontsource/source-serif-4/latin-400.css";
+import "@fontsource/source-serif-4/latin-400-italic.css";
+import { Samples } from "./Samples";
 import "./style.css";
 
 type Library = { documents: Doc[]; uploads_enabled: boolean };
@@ -37,13 +46,11 @@ function App() {
   const [dialog, setDialog] = useState<"help" | "evaluation">();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState("");
+  const [topic, setTopic] = useState("");
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const docs = library?.documents ?? [];
-  const sample =
-    docs.find((d) => d.metadata.paper === "hdbscan") ??
-    docs.find((d) => d.metadata.paper);
   const saves = library?.uploads_enabled;
   const locked = !!loading || !library;
 
@@ -83,7 +90,10 @@ function App() {
   }, []);
   function navigate(next: Screen) {
     if (loading || !library) return;
-    if (next === "home") setPaper(undefined);
+    if (next === "home") {
+      setPaper(undefined);
+      setTopic("");
+    }
     setDragging(false);
     setError("");
     setScreen(next);
@@ -110,22 +120,17 @@ function App() {
   async function upload(files: FileList | null) {
     if (locked || !files?.length) return;
     const file = files[0];
-    if (
-      files.length > 1 ||
-      !file.name.toLowerCase().endsWith(".pdf") ||
-      !file.size ||
-      file.size > 8 * 1024 * 1024
-    ) {
-      setError("Choose one non-empty PDF up to 8 MB.");
+    if (files.length > 1 || !validPaper(file)) {
+      setError(fileHint);
       return;
     }
     setError("");
     setLoading("Reading your paper…");
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const init = { method: "POST", body: form };
       if (saves) {
+        const form = new FormData();
+        form.append("file", file);
+        const init = { method: "POST", body: form };
         const saved = await request<{ document_id: string }>(
           "/api/library",
           init,
@@ -136,31 +141,7 @@ function App() {
           throw new Error("The paper was saved. Reopen it from your library.");
         await openSaved(doc);
       } else {
-        const { pages, ...summary } = await request<
-          Summary & { pages: string[] }
-        >("/api/summarize?include_pages=true", init);
-        if (!pages.some((text) => text.trim()))
-          throw new Error(
-            "No selectable text found. Try a text-based PDF instead of a scan.",
-          );
-        const doc = {
-          document_id: "temporary",
-          filename: file.name,
-          pages: pages.length,
-          metadata: {},
-          passages: 0,
-          warnings: summary.warnings,
-        };
-        setPaper({
-          doc,
-          summary,
-          temporary: {
-            pages,
-            url: URL.createObjectURL(
-              file.slice(0, file.size, "application/pdf"),
-            ),
-          },
-        });
+        setPaper(await readTemporary(file));
         setScreen("paper");
       }
     } catch (e) {
@@ -201,11 +182,33 @@ function App() {
         {screen === "home" && (
           <section className="landing">
             <h1 tabIndex={-1} ref={title}>
-              Understand your <span className="focus-word">paper.</span>
+              Make sense of <em>research papers.</em>
             </h1>
             <p className="subtitle">
-              Summarize a PDF, ask questions, and jump straight to the source.
+              Discover papers in the library, check the evidence behind each
+              finding, and compare studies side by side.
             </p>
+            <form
+              className="discover"
+              onSubmit={(e) => {
+                e.preventDefault();
+                navigate("library");
+              }}
+            >
+              <Search size={21} />
+              <input
+                type="search"
+                aria-label="Search the library by topic"
+                placeholder="Search the library by topic"
+                value={topic}
+                maxLength={500}
+                onChange={(e) => setTopic(e.target.value)}
+              />
+              <button disabled={locked} className="primary">
+                Search
+                <ArrowRight size={16} />
+              </button>
+            </form>
             <input
               hidden
               ref={picker}
@@ -221,7 +224,7 @@ function App() {
               type="button"
               className={"drop" + (dragging ? " dragging" : "")}
               disabled={locked}
-              aria-label="Choose PDF"
+              aria-label="Open a research paper"
               aria-describedby="limits"
               onClick={() => picker.current?.click()}
               onDragOver={(e) => {
@@ -241,33 +244,35 @@ function App() {
             >
               <img
                 src="/papers.svg"
-                width="158"
-                height="113"
+                width="104"
+                height="74"
                 alt=""
                 draggable={false}
               />
-              <strong>
-                {dragging ? "Release to open" : "Drop your PDF here"}
-              </strong>
-              <span id="limits">Text-based PDF · Up to 8 MB</span>
-              <span className="primary">
+              <span className="drop-copy">
+                <strong>
+                  {dragging ? "Release to open" : "Drop a research paper here"}
+                </strong>
+                <span id="limits">
+                  PDF with selectable text · Up to {maxMiB} MB
+                </span>
+              </span>
+              <span className="upload-button">
                 {locked ? <LoaderCircle className="spin" /> : <Upload />}
                 {loading ||
                   (!library
                     ? error
                       ? "Unavailable"
                       : "Connecting…"
-                    : "Choose PDF")}
+                    : "Choose paper")}
               </span>
             </button>
-            {sample && (
-              <p className="sample">
-                No PDF handy?{" "}
-                <button disabled={locked} onClick={() => void open(sample)}>
-                  Try a sample paper
-                </button>
-              </p>
-            )}
+            <Samples
+              docs={docs}
+              locked={locked}
+              open={open}
+              library={() => navigate("library")}
+            />
           </section>
         )}
         {screen !== "home" && (
@@ -282,11 +287,9 @@ function App() {
               {screen === "library" && paper ? (
                 <BookOpen size={16} />
               ) : (
-                <Upload size={16} />
+                <ArrowLeft size={16} />
               )}
-              {screen === "library" && paper
-                ? "Back to paper"
-                : "Open another PDF"}
+              {screen === "library" && paper ? "Back to paper" : "Home"}
             </button>
             {loading && <span role="status">{loading}</span>}
             {screen === "paper" && paper ? (
@@ -297,6 +300,7 @@ function App() {
                 <div className="byline">
                   <span>
                     {[
+                      paper.doc.metadata.category,
                       paper.doc.metadata.authors,
                       paper.doc.metadata.year,
                       paper.doc.pages +
@@ -304,7 +308,7 @@ function App() {
                       paper.temporary
                         ? "Temporary upload"
                         : paper.doc.metadata.paper
-                          ? "Sample paper"
+                          ? "Journal of Open Source Software"
                           : "Saved in library",
                     ]
                       .filter(Boolean)
@@ -328,7 +332,9 @@ function App() {
                   Library
                 </h1>
                 <p className="hint">
-                  Open a paper, or ask and search across the whole collection.
+                  {docs.length} {docs.length === 1 ? "paper" : "papers"} in this
+                  collection. Find related work by topic or look for a specific
+                  passage.
                 </p>
               </>
             )}
@@ -350,7 +356,9 @@ function App() {
             />
           </div>
         )}
-        {screen === "library" && <Reader docs={docs} open={open} />}
+        {screen === "library" && (
+          <Reader docs={docs} open={open} initialTopic={topic.trim()} />
+        )}
       </main>
       <footer>
         <div className="bar">
@@ -363,7 +371,7 @@ function App() {
                 : "The server deletes your PDF after processing."}
           </span>
           <div className="foot-links">
-            <button onClick={() => setDialog("evaluation")}>Evaluation</button>
+            <button onClick={() => setDialog("evaluation")}>Benchmark</button>
             <a
               href="https://github.com/Squidxoooo/citeflow"
               target="_blank"
@@ -378,28 +386,36 @@ function App() {
       {dialog === "help" && (
         <Dialog title="How CiteFlow works" close={() => setDialog(undefined)}>
           <div className="instructions">
-            <h3>Choose a paper</h3>
+            <h3>Find a paper</h3>
             <p>
-              Drop in a PDF with selectable text, or try a sample from the
-              library. Scanned images need text recognition first.
+              Search by topic across the papers in the library or open a PDF
+              with selectable text. Scans need text recognition first.
             </p>
             <h3>Read the summary</h3>
             <p>
-              Start with the main idea and a few key points. Select a page
-              number to see the original wording, then expand for more context.
+              Read the main idea, methods and findings where available. Select a
+              page link to check the exact wording. Choose Full page to see
+              figures and tables in their original layout.
             </p>
             <h3>Ask or search</h3>
             <p>
-              Ask for an overview or a detail, then follow up. Answers use the
-              open PDF and can be wrong. Check the page links. Use Search to
-              find passages or open Library to compare papers.
+              Ask about a method, result or limitation, then follow up. CiteFlow
+              uses the open paper and may miss details. Check the cited
+              passages. Search finds related passages by wording and meaning.
+            </p>
+            <h3>Connect studies</h3>
+            <p>
+              Choose a second PDF or a related library paper. Read the two
+              summaries side by side and check the original pages. A topic match
+              alone doesn’t mean the studies agree.
             </p>
             <h3>What happens to my PDF?</h3>
             <p>
               {saves
                 ? "This workspace saves PDFs and extracted text in its shared library."
-                : "The server extracts text and deletes the temporary file. Your tab holds the pages and sends their text back for each question or search. Closing or refreshing clears the paper. Temporary files can contain up to 500 pages and 500,000 characters."}{" "}
-              Avoid sensitive documents.
+                : "The server extracts text and deletes the temporary file. Your tab holds the pages and sends their text back for each question or search. Compare sends a short topic from your paper to CiteFlow. Closing or refreshing clears the paper. Temporary files can contain up to 500 pages and 1,000,000 characters."}{" "}
+              Questions and papers stay between your browser and CiteFlow. Avoid
+              sensitive documents.
             </p>
             <a
               href="/citeflow-field-guide.pdf"
@@ -412,7 +428,7 @@ function App() {
         </Dialog>
       )}
       {dialog === "evaluation" && (
-        <Dialog title="Evaluation" close={() => setDialog(undefined)}>
+        <Dialog title="Library benchmark" close={() => setDialog(undefined)}>
           <Evaluation />
         </Dialog>
       )}

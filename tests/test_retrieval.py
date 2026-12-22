@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from citeflow.answer import locate
-from citeflow.retrieval import Index, Passage
+from citeflow.retrieval import Index, Passage, shortlist
 
 
 def passage(key, text):
@@ -46,3 +46,14 @@ def test_generated_quote_is_literal_and_maps_whitespace():
     assert locate(text, "paper one").group() == "Paper\nOne"
     for claim in ("paper two", "resulting", "unknown", "", "1x5"):
         assert locate(text, claim) is None
+
+
+def test_long_upload_shortlist_retains_interior_evidence_and_page_range():
+    chunks = [passage(str(i), "background") for i in range(140)]
+    chunks[57] = passage("57", "Specific survey finding")
+    result = shortlist(chunks, "survey")
+    assert 3 <= len(result) <= 48
+    assert result[0] == chunks[0] and result[-1] == chunks[-1]
+    assert chunks[57] in result
+    assert shortlist(chunks, "paraphrase") == chunks
+    assert shortlist(chunks[:65], "survey") == chunks[:65]

@@ -10,6 +10,7 @@ export type Doc = {
     year?: number;
     doi?: string;
     paper?: string;
+    category?: string;
   };
 };
 export type Passage = {
@@ -36,6 +37,10 @@ export type Excerpt = {
 export type ReadingLine = { text: string; focus?: string; source: Excerpt };
 export type Summary = {
   overview: ReadingLine | null;
+  metadata?: Doc["metadata"];
+  sections: { kind: string; heading: string; lines: ReadingLine[] }[];
+  prompts: string[];
+  terms: { term: string; definition: string }[];
   points: ReadingLine[];
   document_id: string;
   source_filename: string;
@@ -104,3 +109,45 @@ export const message = (e: unknown) =>
     : e instanceof Error
       ? e.message
       : "Unable to complete request.";
+
+export const maxMiB = 50;
+export const fileHint = "Choose one non-empty PDF up to " + maxMiB + " MB.";
+export function validPaper(file: File) {
+  return (
+    file.name.toLowerCase().endsWith(".pdf") &&
+    file.size > 0 &&
+    file.size <= maxMiB * 1024 * 1024
+  );
+}
+export async function readTemporary(
+  file: File,
+  signal?: AbortSignal,
+): Promise<Paper> {
+  if (!validPaper(file)) throw new Error(fileHint);
+  const form = new FormData();
+  form.append("file", file);
+  const { pages, ...summary } = await request<Summary & { pages: string[] }>(
+    "/api/summarize?include_pages=true",
+    { method: "POST", body: form, signal },
+  );
+  if (!pages.some((text) => text.trim()))
+    throw new Error(
+      "No selectable text found. Try a text-based PDF instead of a scan.",
+    );
+  signal?.throwIfAborted();
+  return {
+    doc: {
+      document_id: "temporary",
+      filename: file.name,
+      pages: pages.length,
+      metadata: summary.metadata ?? {},
+      passages: 0,
+      warnings: summary.warnings,
+    },
+    summary,
+    temporary: {
+      pages,
+      url: URL.createObjectURL(file.slice(0, file.size, "application/pdf")),
+    },
+  };
+}

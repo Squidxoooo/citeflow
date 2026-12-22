@@ -51,7 +51,7 @@ class Library:
                 (
                     report["document_id"],
                     path.name,
-                    Jsonb(metadata or {}),
+                    Jsonb(metadata or report.get("metadata", {})),
                     Jsonb(report),
                     Jsonb(chunks),
                     original,
