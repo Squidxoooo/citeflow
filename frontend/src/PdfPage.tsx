@@ -7,6 +7,7 @@ import {
   TextLayer,
   type PDFPageProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { enablePdfSelection } from "./pdfSelection";
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 
 GlobalWorkerOptions.workerSrc = worker;
@@ -91,6 +92,7 @@ export default function PdfPage({
     if (!pdf) return;
     let stopped = false;
     let layer: TextLayer | undefined;
+    let unbind: (() => void) | undefined;
     let resize: ResizeObserver | undefined;
     let render: ReturnType<PDFPageProxy["render"]> | undefined;
     const el = host.current!;
@@ -142,6 +144,7 @@ export default function PdfPage({
         });
         await layer.render();
         if (stopped) return;
+        unbind = enablePdfSelection(overlay);
         setBusy(false);
         const sheet = el.parentElement;
         if (top !== undefined && sheet)
@@ -158,6 +161,7 @@ export default function PdfPage({
       stopped = true;
       render?.cancel();
       layer?.cancel();
+      unbind?.();
       resize?.disconnect();
     };
   }, [pdf, number, quote, zoom, failed]);

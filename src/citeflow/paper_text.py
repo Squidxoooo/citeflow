@@ -13,7 +13,10 @@ SECTIONS = {
     "results": r"results?(?: and discussion)?|findings|evaluation|experiments|outcomes?",
     "use": r"applications?|use cases?|key features|capabilities|features",
     "limits": r"(?:study )?limitations?(?: and future work)?|threats to validity|future work",
-    "discussion": r"discussion(?: and conclusions?)?|conclusions?|implications|interpretation",
+    "discussion": (
+        r"discussion(?: and conclusions?)?|conclusions?|concluding remarks|"
+        r"implications|interpretation"
+    ),
 }
 MARKER = re.compile(
     r"(?im)^[ \t]*(?:\d+(?:\.\d+)*[. ]+)?("
@@ -42,7 +45,7 @@ REFERENCES = re.compile(
 )
 BOUNDARY = re.compile(
     r'(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Za-z“"(])|\n[ \t]*\n|•\s*|\n-\s*\n?'
-    r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)"
+    r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)|(?<=[a-z][.!?])(?:[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\d{1,2})(?=\s+[A-Z])"
     r"|(?:^|(?<=\n)|(?<=[.?!])\s+|(?<=[A-Z]{2})[ \t]+)\d{1,2}[.)]\s+(?=[A-Z])"
 )
 FOOTER = re.compile(r"(?im)^.{0,100}\(\d{4}\)\. [^\n]*Journal of Open Source Software")
@@ -80,6 +83,15 @@ TABLE_ROW = re.compile(
 
 
 # Prefer a question the authors actually set out to answer over general background.
+SCOPE = re.compile(
+    r"(?i)^(?:to (?:study|examine|explore|investigate|understand|assess|"
+    r"measure) [^,]{4,110}, (?:we|the authors)\b|"
+    r"(?:this|the) (?:report|article|paper|study|review|work) (?:aims|"
+    r"investigates|examines|presents|studies|analy[sz]es|explores|compares|"
+    r"addresses)\b|"
+    r"in this (?:report|work|analysis|review),? we (?:study|analy[sz]e|"
+    r"examine|investigate|present|explore)\b)"
+)
 AIM = re.compile(
     r"(?i)^(?:we (?:aim(?:ed)?|sought|set out) to (?:test|assess|examine|determine)|"
     r"we (?:study|investigate[d]?|examine[d]?|propose[d]?|present|introduce)|"
@@ -150,6 +162,13 @@ def concise(text):
 
 def readable(text: str) -> str:
     """Rejoin wrapped words and remove common inline reference markers."""
+    text = re.sub(
+        r"(?i)\b(privacy|high|low|well|real|large|fine|multi|self|task)-[ \t]*\n[ "
+        r"\t]*(?=(?:preserving|quality|level|time|scale|tuning|specific|world|"
+        r"attention|known|cost|based)\b)",
+        r"\1-",
+        text,
+    )
     text = re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z]+-[A-Z])", "-", text)
     text = re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z])", "", text)
     text = " ".join(text.split())
@@ -177,11 +196,18 @@ def readable(text: str) -> str:
 
 
 def sentences(pages, *, include_appendix=False):
+    # A running header may end in the page number with no space. Strip it
+    # only if the same prefix recurs with different physical page numbers.
+    def margin(page):
+        first = page["text"].partition("\n")[0].strip()
+        return first.removesuffix(str(page["page_number"])).rstrip()
+
     margins = Counter(
-        line.strip()
+        line
         for p in pages
-        for line in p["text"].strip().splitlines()[:1]
-        if 3 < len(line.strip()) < 110 and not line.endswith((".", "!", "?"))
+        if 3 < len(line := margin(p)) < 110
+        and not line.endswith((".", "!", "?"))
+        and not MARKER.fullmatch(line)
     )
 
     in_references = False
@@ -196,7 +222,7 @@ def sentences(pages, *, include_appendix=False):
             header = PAGE_HEADER.match(text)
             if header:
                 start = header.end()
-            elif margins[text.partition("\n")[0].strip()] > 1:
+            elif margins[margin(page)] > 1:
                 start = len(text.partition("\n")[0])
         if in_references:
             appendix = APPENDIX.search(text, start)

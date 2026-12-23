@@ -18,6 +18,7 @@ import {
   nameOf,
 } from "./api";
 
+import { SideNotes } from "./Writing";
 import { PassageTools } from "./PassageTools";
 const pct = (n: number) => (n * 100).toFixed(1) + "%";
 
@@ -72,6 +73,35 @@ const reflow = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+// Keep running headers and headings out of the first paragraph. No source
+// offsets are computed from this reflowed view.
+function textBlocks(page: string, number: number) {
+  const lines = page.split("\n");
+  const prefix: string[] = [];
+  if (
+    lines.length > 1 &&
+    lines[0].length < 110 &&
+    lines[0].trimEnd().endsWith(String(number))
+  )
+    prefix.push(lines.shift()!);
+  if (
+    lines.length > 1 &&
+    /^(?:\d+\.?\s+)?(?:introduction|abstract|summary|overview|methods?|results?|discussion|conclusions?|background|references)$/i.test(
+      lines[0].trim(),
+    )
+  )
+    prefix.push(lines.shift()!);
+  return [
+    ...prefix,
+    ...lines
+      .join("\n")
+      .split(
+        /\n\s*\n|(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Z])|(?<=[a-z]\.\d{1,2})\s+(?=[A-Z])/,
+      ),
+  ]
+    .map(reflow)
+    .filter(Boolean);
+}
 export function PageViewer({
   view,
   close,
@@ -84,6 +114,7 @@ export function PageViewer({
   const [number, setNumber] = useState(view.number);
   const [full, setFull] = useState(view.start === undefined);
   const [zoom, setZoom] = useState(1);
+  const [textView, setTextView] = useState(false);
   const [fallback, setFallback] = useState(false);
   const failed = useCallback(() => setFallback(true), []);
   const [page, setPage] = useState("");
@@ -119,7 +150,7 @@ export function PageViewer({
   }, [number, view]);
   useEffect(() => {
     scroll.current?.scrollTo(0, 0);
-  }, [number, full]);
+  }, [number, full, textView]);
   const quote =
     view.number !== number
       ? ""
@@ -131,35 +162,61 @@ export function PageViewer({
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setSelection("");
-    function update() {
-      const range = window.getSelection();
-      const region = container.current?.querySelector(
-        ".textLayer, .transcript-text, blockquote.passage",
-      );
+    const root = container.current!;
+    const regionSelector = ".textLayer, .transcript-text, blockquote.passage";
+    let timer = 0,
+      dragging = false;
+    const ac = new AbortController();
+    const options = { signal: ac.signal };
+    function commit() {
+      const range = window.getSelection(),
+        region = root.querySelector(regionSelector);
       if (
+        dragging ||
         !range ||
         !region ||
         !region.contains(range.anchorNode) ||
         !region.contains(range.focusNode)
       )
         return;
-      setSelection(range.toString().trim());
+      setSelection(range.isCollapsed ? "" : reflow(range.toString()));
     }
-    document.addEventListener("selectionchange", update);
-    return () => document.removeEventListener("selectionchange", update);
-  }, [number, zoom, full]);
+    // Never change toolbar height, mount tools or read the entire selection
+    // as each glyph is crossed. Touch handles may move after pointerup.
+    root.addEventListener(
+      "pointerdown",
+      (e) => {
+        if ((e.target as Element).closest(regionSelector)) dragging = true;
+      },
+      options,
+    );
+    function finish() {
+      if (!dragging) return;
+      dragging = false;
+      clearTimeout(timer);
+      timer = window.setTimeout(commit, 0);
+    }
+    window.addEventListener("pointerup", finish, options);
+    window.addEventListener("pointercancel", finish, options);
+    window.addEventListener("blur", finish, options);
+    document.addEventListener(
+      "selectionchange",
+      () => {
+        if (dragging) return;
+        clearTimeout(timer);
+        timer = window.setTimeout(commit, 100);
+      },
+      options,
+    );
+    return () => {
+      ac.abort();
+      clearTimeout(timer);
+    };
+  }, [number, zoom, full, textView, fallback]);
   const selected = selection || (!full ? quote : "");
   return (
     <Dialog title={full ? "Full page" : "Cited passage"} close={close}>
-      <div
-        className="source"
-        data-full={full}
-        ref={container}
-        onPointerDown={(event) => {
-          if ((event.target as HTMLElement).closest(".sheet,.passage"))
-            setSelection("");
-        }}
-      >
+      <div className="source" data-full={full} ref={container}>
         <p className="paper-name">{nameOf(view.doc)}</p>
         <div className="page-controls">
           {full && (
@@ -185,7 +242,7 @@ export function PageViewer({
               <ChevronRight size={18} />
             </button>
           )}
-          {full && !fallback && (
+          {full && !fallback && !textView && (
             <button
               className="zoom"
               onClick={() => setZoom(zoom === 1 ? 1.5 : zoom === 1.5 ? 2 : 1)}
@@ -194,24 +251,34 @@ export function PageViewer({
               {zoom * 100}%
             </button>
           )}
+          {full && !fallback && !view.localUrl && (
+            <button
+              className="zoom"
+              aria-pressed={textView}
+              onClick={() => setTextView(!textView)}
+            >
+              {textView ? "PDF view" : "Text view"}
+            </button>
+          )}
+          <SideNotes doc={view.doc} page={number} quote={selected} />
           <a href={url + "#page=" + number} target="_blank" rel="noreferrer">
             Original PDF <ExternalLink size={14} />
           </a>
         </div>
         {full ? (
           <div className="sheet" ref={scroll}>
-            {fallback ? (
+            {fallback || textView ? (
               <div className="transcript">
-                <p className="notice">
-                  {view.localUrl
-                    ? "Preview unavailable. Open the original PDF above."
-                    : "Preview unavailable. Showing extracted text."}
-                </p>
+                {fallback && (
+                  <p className="notice">
+                    {view.localUrl
+                      ? "Preview unavailable. Open the original PDF above."
+                      : "Preview unavailable. Showing extracted text."}
+                  </p>
+                )}
                 <div className="transcript-text">
                   {error ||
-                    page
-                      .split(/\n\s*\n|(?<=[.!?])\s+(?=[A-Z])/)
-                      .map((s, i) => <p key={i}>{reflow(s)}</p>)}
+                    textBlocks(page, number).map((s, i) => <p key={i}>{s}</p>)}
                 </div>
               </div>
             ) : (
@@ -238,6 +305,8 @@ export function PageViewer({
             doc={view.doc}
             page={number}
             quote={selected}
+            pageText={page}
+            pages={view.temporary?.pages}
             clear={
               selection
                 ? () => {

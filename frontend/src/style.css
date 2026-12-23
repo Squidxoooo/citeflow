@@ -1509,6 +1509,7 @@ dd {
 }
 .brief {
   --reading: 18px;
+  --prose: system-ui, sans-serif;
   --opening: 22px;
 }
 .brief[data-size="large"] {
@@ -1521,10 +1522,8 @@ dd {
   letter-spacing: -0.012em;
 }
 .narrative .intro-line p {
-  font:
-    500 var(--opening) / 1.5 "DM Sans",
-    sans-serif;
-  letter-spacing: -0.024em;
+  font: 400 var(--opening)/1.52 var(--prose);
+  letter-spacing: -0.008em;
 }
 .narrative h2 {
   font-size: 20px;
@@ -1591,22 +1590,6 @@ dd {
   background: var(--paper);
   box-shadow: 0 1px 4px #10121c1a;
 }
-.guide-note {
-  margin: 12px 0 26px;
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--muted);
-}
-.long-guide + .long-guide {
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-.long-guide h2 {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 14px;
-}
 .open-section {
   display: inline-flex;
   align-items: center;
@@ -1659,20 +1642,6 @@ dd {
   }
 }
 
-.chapter-picker {
-  width: min(100%, 340px);
-  font: inherit;
-  font-size: 16px;
-  border: 1px solid var(--dashes);
-  color: var(--ink);
-  background: var(--paper);
-  border-radius: 9px;
-  padding: 9px;
-  margin-bottom: 28px;
-}
-.long-guide {
-  scroll-margin-top: 30px;
-}
 .guide-top {
   color: var(--accent);
   font-weight: 600;

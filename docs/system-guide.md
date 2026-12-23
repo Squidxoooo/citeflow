@@ -95,6 +95,13 @@ For temporary papers with over 80 passages, hybrid retrieval uses up to 32 BM25 
 
 The passage view uses page offsets. Full page loads PDF.js on demand, renders a canvas from the original file and attempts to highlight a unique normalized text match. Rotation, columns and font encodings can prevent a highlight. The passage and original file remain available. These reader features are outside the library benchmark.
 
+### Check the reading tools
+
+- The long guide recognizes chapter titles above repeated Overview headings. For introductory sections it prefers the opening page and explicit purpose statements. It removes recurring running headers before ranking, while keeping the raw text and offsets for every citation. These are extractive heuristics. A wrong section boundary can still produce a plausible but irrelevant point.
+- For a mouse drag on an unrotated left-to-right PDF page, the viewer measures the text spans once, then finds the closest line and character boundary on each animation frame. It commits the selection to React on release. Touch uses native handles. Text view is useful for unusual layouts, but still follows the PDF’s extraction order.
+- The page viewer looks for named definitions and matching acronym expansions in available text. It labels examples and general glossary definitions separately. The server applies phrase rules and checks quantities and uncertainty markers. These checks cannot establish that a paraphrase is faithful. Compare it against **Selected text** before citing.
+- Try dragging over two lines at each zoom in both directions. Turn on **Notes**, insert a selection, then reload and find it under **Notebook → My notes**. The editor saves each draft under a separate browser storage key. It stores a paper identifier and title for a paper note. Quoted passages enter the draft only when inserted. Download the Markdown before clearing site data.
+
 ### Reproduce a single-paper diagnostic
 
 Run `uv run python evaluation/check_reader.py` after fetching the models. For each one-source question, the script opens the known paper and checks whether the selected sentence contains the full labeled quote on the right page. It also asks each absent question separately in each of the five papers. It skips multi-source questions. This diagnostic reuses development and benchmark examples during tuning. It measures evidence selection on known papers. The library benchmark evaluates retrieval across all papers and a generated answer, so its scores are separate.

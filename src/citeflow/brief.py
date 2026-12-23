@@ -26,7 +26,8 @@ HEADINGS = {
 }
 CUES = {
     "limits": (
-        r"\b(?:limitations?|limited (?:by|to)|could be invalidated|did not (?:assess|test|measure)|"
+        r"\b(?:limitations?|limited (?:by|to)|could be invalidated|did not "
+        r"(?:assess|test|measure)|"
         r"remains? unclear|future work|small sample|caution)\b"
     ),
     "results": (
@@ -120,11 +121,71 @@ def units(pages, *, include_appendix=False):
         yield Unit(source, text, kind, section == kind)
 
 
+def reading_point(text):
+    """Lightly edit long-paper display prose. Never rewrite the source span."""
+    # Remove signposting that only makes sense in the preceding paragraph.
+    text = re.sub(
+        r"^To study (?:such|these) patterns of ([^,]+), we extend ([^,]+?) along "
+        r"(?:two|three) (?:important )?dimensions, introducing (.+)$",
+        r"To study \1, the authors expand \2 to include \3",
+        text,
+    )
+    text = re.sub(
+        r"^By analy[sz]ing ([^,]+), we (?:uncover|identify|find) (?:two|three|"
+        r"four) (?:key )?(?:dynamics|trends|patterns): (.+)$",
+        r"The authors analyzed \1. They identified \2",
+        text,
+    )
+    text = re.sub(
+        r"^To (understand|study|analyze) ([^,]+), we turn to a new data source: (.+)$",
+        r"To \1 \2, the authors used data from \3",
+        text,
+    )
+    text = re.sub(
+        r"^We find that (even (?:when|after) [^,]+), (.+)$",
+        lambda m: m[1][0].upper() + m[1][1:] + ", " + m[2],
+        text,
+    )
+    text = re.sub(r"^In our data, ([\d.]+% of )", r"In the study, \1", text)
+    text = re.sub(
+        r"^We (trained|analyzed|studied|compared|found|collected|measured|"
+        r"observed|tested) ",
+        r"The authors \1 ",
+        text,
+    )
+    text = re.sub(r"\bin (\d{4}) (?:one|two|three|four|five) years? ago\.$", r"in \1.", text)
+    text = text.replace("—again relying on ", ". They used ")
+    text = text.replace("even when controlling for", "even after accounting for")
+    text = text.replace("when controlling for", "after accounting for")
+    text = text.replace(
+        "autonomous delegation versus collaborative interaction",
+        "handing off tasks versus working together",
+    )
+    text = text.replace("is highly correlated with", "is closely linked to")
+    text = text.replace("are highly correlated with", "are closely linked to")
+    text = text.replace("creating a potential bottleneck for", "which could slow")
+    text = text.replace(
+        "struggle with sophisticated AI deployment", "struggle to put advanced AI systems to use"
+    )
+    text = text.replace("for the purpose of building", "to build")
+    text = text.replace("a comprehensive suite of", "a wide range of")
+    text = text.replace("covering a wide range of", "covering")
+    text = re.sub(
+        r"^Our most capable model, ([^,]+), achieves new state-of-the-art results "
+        r"in (\d+ of \d+ benchmarks) we report on, including ",
+        r"\1 set new best scores on \2 in the paper. That includes ",
+        text,
+    )
+    text = text.replace("an examination of ", "a study of ")
+    text = text.replace("a first-of-its-kind examination of ", "a first study of ")
+    return text
+
+
 def source_line(unit):
     return {"text": unit.text, "source": asdict(unit.source)}
 
 
-def _research_score(item, kind, score):
+def _research_score(item, kind, score, last):
     """Favor broad findings in the abstract and explicitly labeled caveats in longer works."""
     if kind == "use" and not re.search(
         r"(?i)\b(?:users can|can be used to|suitable for|designed to support|"
@@ -148,6 +209,58 @@ def _research_score(item, kind, score):
         )
     ):
         return None
+    if (
+        kind == "method"
+        and not item.explicit
+        and not re.search(
+            r"(?i)\b(?:(?:we|the authors) (?:turn to|use|used|measur\w*|analy[sz]\w*|"
+            r"collect\w*|evaluat\w*|compar\w*|estimat\w*|train\w*|perform\w*|"
+            r"survey\w*|sample\w*|conduct\w*|recruit\w*|assign\w*|built|build|"
+            r"examined)|our (?:analysis|sample|dataset|method)|were (?:assigned|"
+            r"trained|selected)|by analy[sz]ing|was measured)\b",
+            item.text,
+        )
+    ):
+        return None
+    if kind == "method":
+        score += 3 * bool(
+            re.search(r"(?i)\b(?:data source|dataset|data set|participants|sample of)\b", item.text)
+        )
+        score += 3 * bool(
+            re.search(
+                r"(?i)^(?:by analy[sz]ing|we (?:measure|analy[sz]e|collect|survey|sample)|"
+                r"the authors (?:analy[sz]e|measure|evaluate))",
+                item.text,
+            )
+        )
+    if kind == "discussion":
+        score += 2 * bool(
+            re.search(r"(?i)\b(?:correlated|suggests?|indicates?|conclude)\b", item.text)
+        )
+        score += 4 * (item.source.page_number >= 0.94 * last)
+    if kind == "results":
+        score -= 5 * bool(re.match(r"^(?:Meanwhile|Furthermore|Additionally|Likewise),", item.text))
+        score += 2 * (item.text.count("%") >= 2)
+        score += 3 * bool(
+            re.search(r"\b\d+ of \d+ (?:benchmarks|datasets|tasks|trials)", item.text)
+        )
+        score -= 3 * bool(re.search(r"\bV\d+\b|\)\d+\b", item.text))
+        score += 2 * (item.source.page_number <= 4)
+        score += 3 * bool(
+            re.search(
+                r"(?i)\b(?:versus|more likely|less likely|correlates? with|(?:rose|grew|"
+                r"surged|fell|jumped|dropped) from)\b",
+                item.text,
+            )
+        )
+        score += 2 * bool(
+            re.search(
+                r"(?i)\b(?:higher|lower|more|less|increased|decreased|rose|fell|compared|"
+                r"than|versus|while)\b",
+                item.text,
+            )
+        )
+    score -= 0.1 * max(0, len(item.text.split()) - 36)
     score += 3 * (item.source.page_number == 1 and kind in {"results", "method", "use"})
     score += 3 * bool(
         re.search(
@@ -157,14 +270,15 @@ def _research_score(item, kind, score):
         )
     )
     score += 1.5 * (item.source.page_number <= 2 and kind == "results")
-    score -= 2 * (
+    score -= 1 * (
         kind == "method"
         and not re.search(r"(?i)\b(?:we|our|the authors|the model|were trained)\b", item.text)
     )
     score -= 2 * (
         kind == "results"
         and not re.search(
-            r"(?i)\b(?:find|found|achieve|achieves|outperforms?|shows?|results|accuracy|performance)\b",
+            r"(?i)\b(?:find|found|achieve|achieves|outperforms?|shows?|results|"
+            r"accuracy|performance)\b",
             item.text,
         )
     )
@@ -191,6 +305,7 @@ def guide(report, overview, *, candidates=None):
     lead = overview["text"] if overview else ""
     if lead:
         seen.add(tuple(tokens(lead)))
+    topic = set(tokens(report.get("metadata", {}).get("title") or "")) - STOP
     for item in candidates if candidates is not None else units(report["pages"]):
         words = tuple(tokens(item.text))
         if words in seen or not 3 <= len(words) <= 65:
@@ -213,7 +328,9 @@ def guide(report, overview, *, candidates=None):
             - 0.4 * int(bool(re.search(r"\b(?:19|20)\d{2}\b", item.text)))
         )
         if candidates is not None:
-            adjusted = _research_score(item, kind, score)
+            if kind in {"discussion", "results"}:
+                score += min(2, len(topic.intersection(words)))
+            adjusted = _research_score(item, kind, score, len(report["pages"]))
             if adjusted is None:
                 continue
             score = adjusted
@@ -228,7 +345,7 @@ def guide(report, overview, *, candidates=None):
         picked = []
         for _, item in items:
             terms = set(tokens(item.text)) - STOP
-            if any(len(terms & prev) / max(1, len(terms | prev)) > 0.55 for _, prev in picked):
+            if any(len(terms & prev) / max(1, len(terms | prev)) > 0.48 for _, prev in picked):
                 continue
             picked.append((item, terms))
             if len(picked) == (1 if kind in {"discussion", "limits"} else 2):
@@ -236,14 +353,18 @@ def guide(report, overview, *, candidates=None):
         picked.sort(key=lambda p: (p[0].source.page_number, p[0].source.char_start))
         if picked:
             if candidates is not None and kind == "discussion":
-                title = "Discussion and conclusions"
+                title = "Interpretation"
             elif candidates is not None and kind == "method":
-                title = "Research approach"
+                title = "Methods and data"
             elif kind == "method" and "results" in choices:
                 title = "How the authors tested it"
             sections.append(
                 {"heading": title, "kind": kind, "lines": [source_line(u) for u, _ in picked]}
             )
+    if candidates is not None:
+        for section in sections:
+            for item in section["lines"]:
+                item["text"] = reading_point(item["text"])
     return sections
 
 

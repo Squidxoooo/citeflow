@@ -8,6 +8,7 @@ import {
   message,
 } from "./api";
 import { type Evidence, citation } from "./notebook";
+import { clauseGuide, paperContext, percentageChange } from "./context";
 import { CopyText, Save } from "./Saved";
 
 type ReadingAid = {
@@ -21,6 +22,8 @@ type Mode = "define" | "explain" | "ask";
 export function PassageTools({
   doc,
   page,
+  pageText,
+  pages,
   quote,
   clear,
   rewrite,
@@ -28,9 +31,14 @@ export function PassageTools({
   doc: Doc;
   rewrite?: Rewrite;
   page: number;
+  pageText: string;
+  pages?: string[];
   quote: string;
   clear?: () => void;
 }) {
+  const [context, setContext] = useState<ReturnType<typeof paperContext>>();
+  const change = percentageChange(quote);
+  const guide = clauseGuide(quote);
   const [mode, show] = useState<Mode>();
   const [aid, setAid] = useState<ReadingAid>();
   const [pending, setPending] = useState(false);
@@ -54,6 +62,8 @@ export function PassageTools({
     active.current = controller;
     const asking = next === "ask";
     if (asking && !q) return;
+    if (!asking && !context)
+      setContext(paperContext(quote, page, pageText, pages));
     if (!asking && aid && (next === "define" || aid.simple || !rewrite)) return;
     setPending(true);
     if (asking) setReply(undefined);
@@ -78,6 +88,7 @@ export function PassageTools({
           next === "explain" &&
           rewrite &&
           !result.simple &&
+          !change &&
           quote.length <= 1200
         ) {
           const source = {
@@ -169,7 +180,12 @@ export function PassageTools({
       </div>
       {mode && (
         <div className="aid">
-          {clear && <p className="preview-quote">{quote}</p>}
+          {clear && (
+            <details className="selected-quote">
+              <summary>Selected text · p. {page}</summary>
+              <p className="preview-quote">{quote}</p>
+            </details>
+          )}
           {mode === "ask" && (
             <form
               onSubmit={(e) => {
@@ -230,49 +246,97 @@ export function PassageTools({
           ) : (
             aid && (
               <div role="status">
-                {mode === "explain" && aid.simple ? (
-                  <p>
-                    {aid.local && (
-                      <span className="term-tag">
-                        On-device AI · Check the source
-                      </span>
-                    )}
-                    {aid.simple}{" "}
-                    <Save
-                      compact
-                      item={{
-                        ...item,
-                        kind: "Explanation",
-                        answer: aid.simple,
-                      }}
-                    />
-                  </p>
-                ) : aid.terms.length ? (
+                {mode === "explain" && aid.simple && (
                   <>
-                    <p className="origin">Glossary · General definitions</p>
-                    {aid.terms.slice(0, mode === "explain" ? 2 : 5).map((t) => (
-                      <p key={t.term}>
-                        <strong>{t.term}</strong> — {t.definition}{" "}
-                        <Save
-                          compact
-                          item={{
-                            ...item,
-                            kind: "Glossary",
-                            answer: t.term + " — " + t.definition,
-                          }}
-                        />
-                      </p>
-                    ))}
+                    <p className="origin">
+                      {aid.local
+                        ? "On-device AI · Check the source"
+                        : "In simpler words"}
+                    </p>
+                    <p>
+                      {aid.simple}{" "}
+                      <Save
+                        compact
+                        item={{
+                          ...item,
+                          kind: "Explanation",
+                          answer: aid.simple,
+                        }}
+                      />
+                    </p>
                   </>
-                ) : (
+                )}
+                {mode === "explain" && change && (
                   <p>
-                    {mode === "define"
-                      ? "I couldn’t find a glossary term here."
-                      : "I couldn’t simplify this selection reliably."}{" "}
-                    Try selecting a complete sentence or asking a specific
-                    question.
+                    <strong>In numbers</strong> · {change}
                   </p>
                 )}
+                {mode === "explain" && !aid.simple && guide && (
+                  <>
+                    <p>
+                      <strong>First point</strong> · {guide.left}
+                    </p>
+                    <p>
+                      <strong>{guide.label}</strong> · {guide.right}
+                    </p>
+                  </>
+                )}
+                {context?.explicit &&
+                  (mode === "define" || (!aid.simple && !change)) && (
+                    <p>
+                      <strong>From the paper · p. {context.page}</strong> —{" "}
+                      {context.text}{" "}
+                      <Save
+                        compact
+                        item={{
+                          doc,
+                          page: context.page,
+                          kind: "Passage",
+                          quote: context.text,
+                        }}
+                      />
+                    </p>
+                  )}
+                {aid.terms.length > 0 &&
+                  (mode === "define" ||
+                    (!aid.simple && !change && !context?.explicit)) && (
+                    <>
+                      <p className="origin">General glossary</p>
+                      {aid.terms
+                        .slice(0, mode === "explain" ? 2 : 5)
+                        .map((t) => (
+                          <p key={t.term}>
+                            <strong>{t.term}</strong> — {t.definition}{" "}
+                            <Save
+                              compact
+                              item={{
+                                ...item,
+                                kind: "Glossary",
+                                answer: t.term + " — " + t.definition,
+                              }}
+                            />
+                          </p>
+                        ))}
+                    </>
+                  )}
+                {!context?.explicit &&
+                  !aid.terms.length &&
+                  (mode === "define" || (!aid.simple && !change && !guide)) && (
+                    <>
+                      {context ? (
+                        <p>
+                          <strong>How it’s used · p. {context.page}</strong> —{" "}
+                          {context.text}
+                        </p>
+                      ) : (
+                        <p>
+                          {mode === "define"
+                            ? "No matching definition. Select a single term or abbreviation to check how the paper uses it."
+                            : "I can’t simplify this without guessing. Select a full sentence or ask about a specific claim."}
+                        </p>
+                      )}
+                    </>
+                  )}
               </div>
             )
           )}
