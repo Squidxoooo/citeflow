@@ -2,6 +2,7 @@
 
 import re
 
+from citeflow.brief import reading_point
 from citeflow.chat import OVERVIEW, normalize
 from citeflow.conversation import DEFINE, SIMPLER, TERMS, _simple_sentence
 from citeflow.paper_text import readable
@@ -80,6 +81,13 @@ DEFINITIONS = {
         "Looking up relevant material and giving it to a model to help it write an answer."
     ),
     "dimensionality reduction": "Using fewer variables to represent patterns in data.",
+    "accelerator": "In computing, hardware designed to run certain calculations faster.",
+    "pre training": "The first stage of model training, before adapting it to a specific task.",
+    "multilingual": "Working with more than one language.",
+    "held out": "Data set aside during training to test whether a model works on new examples.",
+    "decoder": "In language models, the part that predicts what token comes next.",
+    "productivity": "How much output is produced for a given amount of work or resources.",
+    "token": "In language models, one piece of the input or output, often part of a word.",
     "hyperparameter": "A setting chosen to control how a model is built or trained.",
     "cosine similarity": (
         "A comparison of the directions of two vectors, independent of their lengths."
@@ -119,6 +127,47 @@ DEFINITIONS = {
 }
 
 PLAIN = (
+    (
+        r"^(?:As (?:we )?(?:discussed|discuss) above|Furthermore|Most strikingly), ([a-z])",
+        lambda m: m[1].upper(),
+    ),
+    (
+        r"\b(?:is|are) both multimodal and multilingual\b",
+        lambda m: m[0].split()[0] + " in several formats and languages",
+    ),
+    (r"\bheld-out evaluation benchmark\b", "test kept separate from training"),
+    (r"\bpre-training dataset\b", "dataset for initial training"),
+    (
+        r"\b(?:the )?mean time between (?:failure|failures) of\b",
+        "the average time between failures of",
+    ),
+    (
+        r"\b(?:is|are) enhanced with improvements in\b",
+        lambda m: m[0].split()[0] + " improved by changes to",
+    ),
+    (r"\boutperform\b", "do better than"),
+    (r"\boutperforms\b", "does better than"),
+    (r"\bachieving an accuracy of\b", "with an accuracy of"),
+    (r"\bincreased difficulty (?=(?:math|test|exam) )", "harder "),
+    (r"\bdrawn from\b", "taken from"),
+    (r"\bconsisting of\b", "made up of"),
+    (r"\bleads to improved performance on\b", "improves results on"),
+    (r"\ba range of academic benchmarks\b", "several academic tests"),
+    (r"^During the development of ([^,]{1,60}), we ", r"While developing \1, the authors "),
+    (r"\bwork less effectively\b", "work less well"),
+    (r"\beconomic impacts\b", "effects on the economy"),
+    (r"\bevolves over time\b", "changes over time"),
+    (r"\bincreased delegation of tasks to\b", "handing more tasks to"),
+    (r"\bper capita\b(?! [a-zA-Z])", "per person"),
+    (r"\b(?:integrate ([\w.-]+) directly into)\b", r"build \1 into"),
+    (r"\ballows customers to\b", "lets customers"),
+    (r"\benterprise AI adoption\b", "AI use by businesses"),
+    (r"\benterprises use\b", "businesses use"),
+    (r"\bdelegate tasks\b", "hand off tasks"),
+    (r"\brather than as a collaborative tool\b", "instead of working together with it"),
+    (r"\btacit organizational knowledge\b", "know-how learned on the job"),
+    (r"\btraffic maps to\b", "traffic relates to"),
+    (r"\bassociated with that\b", "linked to that"),
     (r"^We (observed|found|recorded) a decline in ", "The researchers saw a drop in "),
     (r"^We (observed|found|recorded) an increase in ", "The researchers saw a rise in "),
     (
@@ -150,13 +199,13 @@ PLAIN = (
     (r"\bwere associated with\b", "were linked to"),
     (r"\bin comparison (?:to|with)\b", "compared with"),
     (r"\b(?:exhibited|demonstrated)\b", "showed"),
-    (r"\b(?:in the event that)\b", "if"),
+    (r"\bin the event that\b", "if"),
     (r"\bas a consequence of\b", "because of"),
-    (r"\b(?:in conjunction with)\b", "together with"),
+    (r"\bin conjunction with\b", "together with"),
     (r"\bdespite the fact that\b", "even though"),
     (r"\b(?:predominantly|primarily)\b", "mainly"),
     (r"\butili[sz]ation\b", "use"),
-    (r"\b(?:additional)\b", "extra"),
+    (r"\badditional\b", "extra"),
     (r"\bthe proportion of\b", "the share of"),
     (
         r"\ba statistically significant difference\b",
@@ -168,16 +217,16 @@ PLAIN = (
     (r"\bwas found to be\b", "was"),
     (r"\bwith the exception of\b", "except for"),
     (r"\bas compared (?:to|with)\b", "compared with"),
-    (r"\b(?:in light of)\b", "given"),
-    (r"\b(?:in excess of)\b", "more than"),
-    (r"\b(?:a large number of)\b", "many"),
-    (r"\b(?:at the present time)\b", "now"),
-    (r"\b(?:is attributable to)\b", "is due to"),
-    (r"\b(?:provide evidence for)\b", "support"),
-    (r"\b(?:subsequently)\b", "later"),
-    (r"\b(?:demonstrates)\b", "shows"),
-    (r"\b(?:a reduction in)\b", "a drop in"),
-    (r"\b(?:examine the impact of)\b", "study the effect of"),
+    (r"\bin light of\b", "given"),
+    (r"\bin excess of\b", "more than"),
+    (r"\ba large number of\b", "many"),
+    (r"\bat the present time\b", "now"),
+    (r"\bis attributable to\b", "is due to"),
+    (r"\bprovide evidence for\b", "support"),
+    (r"\bsubsequently\b", "later"),
+    (r"\bdemonstrates\b", "shows"),
+    (r"\ba reduction in\b", "a drop in"),
+    (r"\bexamine the impact of\b", "study the effect of"),
     (r"\bsubsequent to\b", "after"),
     (r"\bprior to\b", "before"),
     (r"\bin the absence of\b", "without"),
@@ -215,6 +264,14 @@ def selection_terms(text, requested=None):
             key == "inference"
             and words != "inference"
             and not re.search(r"\b(?:models?|neural|training|llm|machine learning)\b", words)
+        ):
+            continue
+        if (
+            key in {"decoder", "accelerator", "token"}
+            and words != key
+            and not re.search(
+                r"model|compute|train|api|language|transformer|hardware|llm", text, re.I
+            )
         ):
             continue
         if key == "api" and not re.search(r"\bAPIs?\b", text) and words != "api":
@@ -281,13 +338,19 @@ def _simplify(sentence):
     # Apply changes one sentence at a time. A citation, an unmatched
     # bracket or a measurement in a later sentence must not affect it.
     clean = readable(sentence)
-    simple = _simple_sentence(clean)
-    if _facts(simple) != _facts(sentence):
-        simple = sentence
+    # Some normalizations strip parenthetical citations or shorten enumerations.
+    # Try a less aggressive alternative before falling back to the raw sentence.
+    simple = sentence
+    for candidate in (_simple_sentence(reading_point(clean)), reading_point(sentence)):
+        if _facts(candidate) == _facts(sentence):
+            simple = candidate
+            break
     for pattern, replacement in PLAIN:
         simple = re.sub(pattern, replacement, simple)
     # Preserve scope and uncertainty when separating cause, effect or contrast.
-    if len(simple.split()) >= 20:
+    if len(simple.split()) >= 20 and not re.search(
+        r"(?i)\b(?:if|unless|assuming|although|provided|whether|because|despite|when)\b", simple
+    ):
         simple = re.sub(
             r", which (may|might|could|can) ((?:suggest|indicate|explain|mean|help) "
             r".+)$",
@@ -297,6 +360,12 @@ def _simplify(sentence):
         simple = re.sub(
             r", but (the |we |they |only |our |it |this )(.+)$",
             lambda m: ". But " + m[1] + m[2],
+            simple,
+        )
+        simple = re.sub(
+            r", and ((?:the |our |their |other |some |most |many )"
+            r"[\w -]{1,60} (?:is|are|was|were|have|has|can|could|may|might|will|do|did) .+)$",
+            lambda m: ". " + m[1][0].upper() + m[1][1:],
             simple,
         )
     return simple if _facts(simple) == _facts(sentence) else sentence

@@ -97,3 +97,16 @@ def test_glossary_prefers_specific_phrases_and_avoids_ambiguous_uses():
     assert selection_terms("a family waiting for adoption") == []
     assert selection_terms("statistically significant")[0]["term"] == "statistically significant"
     assert selection_terms("What is precision in machining?") == []
+
+
+def test_citation_and_qualifiers_survive_simplification():
+    text = "We trained additional models on images (Brown et al., 2022), using 18 categories."
+    simple = explain_selection(text)["simple"]
+    assert "2022" in simple and "18 categories" in simple and "extra models" in simple
+    conditional = (
+        "If the two systems can outperform the baseline, the overall cost may fall, "
+        "and the remaining customers could benefit from the faster processing."
+    )
+    simple = explain_selection(conditional)["simple"]
+    assert simple.startswith("If ") and "may" in simple
+    assert ", and the remaining customers could" in simple
