@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useRef } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -13,12 +13,14 @@ import {
 import {
   type Doc,
   type Paper,
+  type Rewrite,
   type Results,
   type View,
   request,
   message,
 } from "./api";
 import { Conversation, ScholarLink } from "./Conversation";
+import { Save } from "./Saved";
 import { PageViewer } from "./Inspect";
 
 import { Brief, Compare, Papers } from "./Reading";
@@ -210,6 +212,18 @@ function QueryPanel({
                       <ChevronRight size={14} />
                     </button>
                   )}
+                  {doc && (
+                    <Save
+                      compact
+                      item={{
+                        doc,
+                        page: p.page_number,
+                        quote: excerpt.text,
+                        kind: asking ? "Answer" : "Passage",
+                        question: asking ? last : undefined,
+                      }}
+                    />
+                  )}
                 </article>
               );
             })}
@@ -233,6 +247,7 @@ export function Reader({
 }) {
   const [mode, setMode] = useState<Mode>("summary");
   const [comparing, setComparing] = useState(false);
+  const localRewrite = useRef<Rewrite | null>(null);
   const [view, setView] = useState<View | null>(null);
   return (
     <>
@@ -266,7 +281,19 @@ export function Reader({
             ) : (
               <p>
                 No short overview available. Search the paper or open the
-                original PDF.
+                original PDF.{" "}
+                <button
+                  className="page-link"
+                  onClick={() =>
+                    setView({
+                      doc: paper.doc,
+                      number: 1,
+                      temporary: paper.temporary,
+                    })
+                  }
+                >
+                  Read &amp; highlight
+                </button>
               </p>
             )}
             {paper.summary.warnings.length > 0 && (
@@ -290,7 +317,11 @@ export function Reader({
       {(["ask", "search"] as const).map((tool) => (
         <div key={tool} hidden={mode !== tool}>
           {tool === "ask" && paper ? (
-            <Conversation paper={paper} inspect={setView} />
+            <Conversation
+              localRewrite={localRewrite}
+              paper={paper}
+              inspect={setView}
+            />
           ) : (
             <>
               <QueryPanel
@@ -304,7 +335,13 @@ export function Reader({
           )}
         </div>
       ))}
-      {view && <PageViewer view={view} close={() => setView(null)} />}
+      {view && (
+        <PageViewer
+          rewrite={localRewrite.current ?? undefined}
+          view={view}
+          close={() => setView(null)}
+        />
+      )}
     </>
   );
 }

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   ChevronRight,
   LoaderCircle,
   Settings2,
 } from "lucide-react";
-import { type ReadingLine, request, message } from "./api";
+import { type ReadingLine, type Rewrite, request, message } from "./api";
 import { cacheName, canExplain, explain, hasDownload } from "./explain";
 import { type PaperProps, CitedLine } from "./Reading";
 import type { loadChatModel } from "./chatModel";
@@ -14,6 +14,7 @@ type LocalModel = Awaited<ReturnType<typeof loadChatModel>>;
 type Turn = {
   question: string;
   lines: ReadingLine[];
+  tablePage?: number;
   simpler?: ReadingLine[];
   rewrite?: ReadingLine;
 };
@@ -51,6 +52,7 @@ function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
               </span>
             )}
             <CitedLine
+              question={turn.question}
               line={
                 j === 0 && turn.rewrite && !useOriginal ? turn.rewrite : line
               }
@@ -59,6 +61,23 @@ function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
             />
           </p>
         ))
+      ) : turn.tablePage ? (
+        <p>
+          I found the scores in a table, but I can’t reliably match each score
+          to its column.{" "}
+          <button
+            className="page-link"
+            onClick={() =>
+              inspect({
+                doc: paper.doc,
+                number: turn.tablePage!,
+                temporary: paper.temporary,
+              })
+            }
+          >
+            Check the table on p. {turn.tablePage}
+          </button>
+        </p>
       ) : (
         <p>
           I couldn’t verify that from the paper. Try asking about a specific
@@ -77,7 +96,11 @@ function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
   );
 }
 
-export function Conversation({ paper, inspect }: PaperProps) {
+export function Conversation({
+  paper,
+  inspect,
+  localRewrite,
+}: PaperProps & { localRewrite: RefObject<Rewrite | null> }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [query, setQuery] = useState("");
   const [pending, setPending] = useState("");
@@ -95,6 +118,17 @@ export function Conversation({ paper, inspect }: PaperProps) {
   const rewrite = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  // A reader can reuse an already enabled model. Selecting text never downloads one.
+  useEffect(() => {
+    if (!enabled || pending || writing) return;
+    localRewrite.current = (q, line, signal) =>
+      model.current
+        ? model.current.reply(q, line, signal)
+        : explain(q, [line], signal);
+    return () => {
+      localRewrite.current = null;
+    };
+  }, [enabled, localRewrite, pending, writing]);
   useEffect(() => {
     let active = true;
     void canExplain().then((ok) => {
@@ -199,28 +233,27 @@ export function Conversation({ paper, inspect }: PaperProps) {
       : { document_id: paper.doc.document_id };
     let turn: Turn;
     try {
-      const { lines, simpler } = await request<Pick<Turn, "lines" | "simpler">>(
-        "/api/chat",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            ...scope,
-            question,
-            previous: previous?.lines.length ? previous.question : undefined,
-            anchors: previous?.lines
-              .slice(0, 3)
-              .map(({ source: { page_number, char_start, char_end } }) => ({
-                page_number,
-                char_start,
-                char_end,
-              })),
-          }),
-        },
-      );
+      const { lines, simpler, tablePage } = await request<
+        Pick<Turn, "lines" | "simpler" | "tablePage">
+      >("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          ...scope,
+          question,
+          previous: previous?.lines.length ? previous.question : undefined,
+          anchors: previous?.lines
+            .slice(0, 3)
+            .map(({ source: { page_number, char_start, char_end } }) => ({
+              page_number,
+              char_start,
+              char_end,
+            })),
+        }),
+      });
       controller.signal.throwIfAborted();
-      turn = { question, lines, simpler };
+      turn = { question, lines, simpler, tablePage };
       setTurns((old) => [...old, turn]);
     } catch (e) {
       setQuery((draft) => draft || question);

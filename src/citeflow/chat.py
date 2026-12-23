@@ -173,6 +173,80 @@ def overview_reply(report, question, previous):
     return [brief["overview"], *brief["points"][:1]]
 
 
+def score_table(pages, question):
+    """Return a page to inspect when extraction has lost the model/score columns.
+
+    Require a benchmark label and the requested names in the same local table.
+    Never pair values with models by counting cells in flattened text.
+    """
+    prompt = normalize(question)
+    if not re.search(r"\b\d+ shot\b|(?:different|two|both|multiple) .*scores?\b", prompt):
+        return None
+    names = set(re.findall(r"\b[A-Z][A-Za-z0-9-]+\b", question)) - {
+        "What",
+        "Did",
+        "How",
+        "Which",
+        "Why",
+        "Was",
+        "Is",
+        "Does",
+        "Compare",
+        "When",
+    }
+    labels = {n for n in names if n.isupper() and len(n) >= 3}
+    if not labels:
+        return None
+    settings = set(re.findall(r"\b\d+ shot\b", prompt))
+    for page in pages:
+        text = page["text"]
+        for label in sorted(labels):
+            for m in re.finditer(rf"(?m)^{re.escape(label)}[ \t]*$", text):
+                header = text[max(0, m.start() - 250) : m.end()]
+                if not all(n in header for n in names):
+                    continue
+                row = text[m.end() : m.end() + 460]
+                if len(re.findall(r"(?m)^\d+(?:\.\d+)?%", row)) < 3:
+                    continue
+                if all(s in normalize(row) for s in settings):
+                    return page["page_number"]
+    return None
+
+
+def supports_question(question, evidence):
+    """Require evidence for the requested property, beyond a shared product name."""
+    prompt = normalize(question)
+    words = set(tokens(evidence))
+    if re.match(r"^(?:can|could|do|does|did|is|are|was|were|will|has|have)\b", prompt):
+        terms = (
+            set(prompt.split())
+            - IGNORED
+            - {"can", "use", "used", "work", "works", "support", "supports", "able", "allow"}
+        )
+        # A partial hit on the tool name must not validate an unseen use case.
+        if len(terms) >= 2 and len(terms & words) < max(2, math.ceil(len(terms) * 0.6)):
+            return False
+    if re.search(r"\b(?:faster|slower|speed|runtime|latency|speedup)\b", prompt):
+        if not re.search(
+            r"\b(?:fast\w*|slow\w*|speed\w*|runtime|latency|seconds?|time)\b", evidence, re.I
+        ):
+            return False
+    if re.search(r"\b\d+ shot\b|different .*scores?\b", prompt):
+        if any(s not in normalize(evidence) for s in re.findall(r"\b\d+ shot\b", prompt)):
+            return False
+        if re.search(r"different .*scores?\b", prompt) and evidence.count("%") < 2:
+            return False
+        if any(
+            w.lower() not in words
+            for name in re.findall(r"\b[A-Z][\w-]*\b", question)[1:]
+            for w in tokens(name)
+        ):
+            return False
+        if len(re.findall(r"\d+\.\d+", evidence)) >= 5:
+            return False
+    return True
+
+
 def _rank(index, pages, question, previous):
     prompt = normalize(question)
     more = prompt in MORE
@@ -214,6 +288,7 @@ def _rank(index, pages, question, previous):
                 for p in ranges
             )
         )
+        and supports_question(topic, s.text)
     ][:50]
     if not candidates:
         return []
@@ -255,6 +330,27 @@ def _rank(index, pages, question, previous):
 def answer_document(index, reader, pages, question, previous=""):
     """Keep evidence intact when a generated short answer cannot be verified."""
     prompt = normalize(question)
+    # A named class often follows its purpose in a separate sentence. Demand
+    # both the requested function and an explicit implementation relation.
+    target = re.fullmatch(
+        r"(?:which|what) (?:class|data structure|module|function) implements (.+)", prompt
+    )
+    if target:
+        terms = set(tokens(target[1])) - IGNORED - {"s", "feature", "functionality", "function"}
+        for sentence in sentences(pages, include_appendix=True):
+            if not re.search(
+                r"\b(?:is|was) implemented (?:in|by|using) (?:the )?[\w.-]+ "
+                r"(?:class|function|module)\b",
+                readable(sentence.text),
+            ):
+                continue
+            page = pages[sentence.page_number - 1]["text"]
+            context = page[max(0, sentence.char_start - 300) : sentence.char_end]
+            # Exclude names already in the paper's title when checking context.
+            heading = set(tokens(pages[0]["text"].split("\n", 1)[0]))
+            topic = terms - heading
+            if topic and topic.issubset(tokens(context)):
+                return [line(sentence)]
     candidates = _rank(index, pages, question, previous)
     if re.search(r"\b(?:differ|compare|difference|unlike)\b|different (?:from|than|to)", prompt):
         candidates = [

@@ -23,11 +23,11 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #191822;
+  --bg: #181820;
   --ink: #f4f2f8;
   --muted: #b4b2c3;
   --soft: #302e3f;
-  --paper: #22212e;
+  --paper: #22222d;
   --line: #393748;
   --dashes: #625c80;
   --accent: #b9a7ff;
@@ -151,8 +151,7 @@ svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  max-width: 1536px;
-  padding: 0 clamp(28px, 5vw, 88px);
+  padding: 0 clamp(24px, 3.4vw, 64px);
   width: 100%;
 }
 header .bar {

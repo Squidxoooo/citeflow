@@ -1,0 +1,370 @@
+.help-link svg {
+  display: none;
+}
+.save-mark {
+  vertical-align: middle;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  opacity: 0.78;
+}
+.save-mark[aria-pressed="true"],
+.save-mark:hover,
+.save-note[aria-pressed="true"] {
+  color: var(--accent);
+  opacity: 1;
+}
+.save-mark:hover {
+  background: var(--tint);
+}
+.save-mark[aria-pressed="true"] svg {
+  fill: var(--mark);
+}
+.save-mark[aria-pressed="true"],
+.save-note[aria-pressed="true"] {
+  cursor: default;
+}
+.paper-tools button:first-child {
+  color: var(--accent);
+}
+dialog:has(.notebook) {
+  width: min(760px, 96vw);
+}
+.notebook {
+  overflow-wrap: anywhere;
+}
+.notebook .byline,
+.selection-hint,
+.preview-quote {
+  font-size: 14px;
+  color: var(--muted);
+}
+.notebook > .byline {
+  margin-top: -10px;
+}
+.note-tools,
+.note-actions,
+.aid form,
+.note-tools label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.note-tools {
+  margin: 21px 0;
+}
+.note-tools label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.note-tools svg:first-child:not(:only-child) {
+  flex-shrink: 0;
+}
+.note-tools label svg {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+}
+.notebook input,
+.notebook textarea,
+.aid input {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 10px 12px;
+  width: 100%;
+  min-width: 0;
+  font:
+    400 15px/1.5 "DM Sans",
+    sans-serif;
+}
+.notebook textarea {
+  resize: vertical;
+  display: block;
+}
+.note-tools input {
+  padding-left: 38px;
+}
+.note form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 15px 0;
+}
+.note form label :is(input, textarea) {
+  margin-top: 5px;
+}
+.note-actions,
+.note-tools {
+  font-size: 14px;
+  font-weight: 500;
+}
+.note-actions {
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+.note-actions button:not(.primary),
+.note-tools button {
+  min-height: 36px;
+}
+.note-actions button[aria-pressed="true"],
+.note-tools button,
+.note summary,
+.note-tags,
+.origin {
+  color: var(--accent);
+}
+.note-actions .primary,
+.aid form .primary {
+  min-height: 38px;
+  padding: 8px 15px;
+  font-size: 14px;
+}
+.note-actions .delete {
+  margin-left: auto;
+  width: 32px;
+}
+.note-actions .remove,
+.note-actions .delete:hover {
+  color: var(--danger);
+}
+.note {
+  border-top: 1px solid var(--line);
+  padding: 22px 0 16px;
+  line-height: 1.65;
+}
+.note:last-child {
+  padding-bottom: 0;
+}
+.origin {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.note h3 {
+  font-size: 19px;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+  margin: 5px 0;
+}
+.note h4 {
+  font-weight: 600;
+  margin: 12px 0 5px;
+}
+.note .byline {
+  margin-bottom: 12px;
+}
+.note .memo {
+  margin-top: 12px;
+  white-space: pre-wrap;
+}
+.note details {
+  margin-top: 8px;
+}
+.note summary,
+.note-tags {
+  font-size: 14px;
+  margin-top: 8px;
+}
+.note blockquote {
+  font: 400 17px/1.6 var(--serif);
+  margin: 12px 0;
+  padding: 0 16px;
+  border-left: 2px solid var(--accent);
+  max-height: 30dvh;
+  overflow: auto;
+}
+.note .note-actions {
+  margin-top: 12px;
+  color: var(--muted);
+}
+.empty-notes {
+  max-width: 46ch;
+  margin: 36px auto 12px;
+  text-align: center;
+}
+.empty-notes svg {
+  color: var(--accent);
+}
+.empty-notes h3 {
+  font-size: 19px;
+  margin: 10px 0;
+}
+.empty-notes p {
+  color: var(--muted);
+  font-size: 15px;
+}
+.attach input {
+  width: 100%;
+  margin: 16px 0;
+}
+.selection-hint {
+  padding-top: 12px;
+}
+.passage-tools {
+  margin-top: 15px;
+  flex: none;
+}
+.source[data-full="true"] .passage-tools {
+  margin-top: 8px;
+  max-height: 42dvh;
+  overflow: auto;
+}
+.source[data-full="true"] .sheet {
+  min-height: 100px;
+}
+.source .note-actions {
+  gap: 3px 18px;
+}
+.source .note-actions svg {
+  color: var(--accent);
+}
+.aid {
+  font-size: 15px;
+  line-height: 1.65;
+  background: var(--bg);
+  border-radius: 10px;
+  margin-top: 6px;
+  padding: 13px 16px;
+  overflow-wrap: anywhere;
+}
+.aid p + p,
+.aid form + *,
+.aid .preview-quote + * {
+  margin-top: 9px;
+}
+.aid .preview-quote {
+  max-height: 4.6em;
+  overflow: auto;
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+}
+.aid .origin {
+  text-transform: none;
+}
+.pdf-canvas {
+  position: relative;
+  overflow: clip;
+}
+.pdf-canvas canvas {
+  user-select: none;
+}
+/* Match the PDF.js text layer's font and rotation variables. The bitmap stays visible. */
+.textLayer {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  position: absolute;
+  inset: 0;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  transform-origin: 0 0;
+  overflow: clip;
+  forced-color-adjust: none;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+}
+.textLayer :is(span, br) {
+  position: absolute;
+  white-space: pre;
+  color: transparent;
+  cursor: text;
+  transform-origin: 0 0;
+  -webkit-user-select: text;
+  user-select: text;
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1))
+    scale(calc(1 / var(--min-font-size)));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  color: transparent;
+  background: rgb(119 83 227/0.32);
+}
+.textLayer br::selection {
+  background: transparent;
+}
+.textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+@media (max-width: 640px) {
+  .help-link span,
+  .notebook-link svg {
+    display: none;
+  }
+  .help-link svg {
+    display: block;
+  }
+  nav button {
+    min-height: 38px;
+  }
+  .notebook .byline,
+  .selection-hint,
+  .preview-quote {
+    font-size: 13px;
+  }
+  .note-actions,
+  .source .note-actions {
+    gap: 2px 13px;
+    font-size: 13px;
+  }
+  .note-tools {
+    gap: 7px;
+    font-size: 13px;
+  }
+  .notebook input,
+  .aid input,
+  .notebook textarea {
+    font-size: 16px;
+  }
+  .note-tools input::placeholder {
+    font-size: 13px;
+  }
+  .note h3 {
+    font-size: 17px;
+  }
+  .note-actions .delete {
+    width: 25px;
+  }
+  .aid {
+    padding: 10px;
+  }
+  .source[data-full="true"] .paper-name {
+    display: none;
+  }
+  .source[data-full="true"] .expand-page {
+    margin-top: 3px;
+  }
+  .page-controls a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  nav {
+    gap: 8px;
+  }
+  .notebook-link span {
+    display: none;
+  }
+  .notebook-link svg {
+    display: block;
+  }
+  .notebook-link,
+  .help-link {
+    width: 30px;
+  }
+}

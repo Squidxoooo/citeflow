@@ -1,6 +1,6 @@
 # CiteFlow
 
-[Open CiteFlow](https://citeflow-reader.onrender.com) to discover papers in a small research library, understand their methods and results, and compare the evidence behind two papers. Bring your own PDFs or start with five open-access papers. The models run on CPU without an inference API key.
+[Open CiteFlow](https://citeflow-reader.onrender.com) to discover papers in a small research library, understand their methods and results, compare the evidence behind two papers, and keep cited passages in a personal notebook. Bring your own PDFs or start with five open-access papers. The models run on CPU without an inference API key.
 
 ![CiteFlow PDF reader, topic search and published papers](docs/images/research-desk.png)
 
@@ -26,9 +26,13 @@ Search for a topic such as “Bayesian statistics” or open a text-based PDF up
 
 - **Summary** groups evidence by the research question, methods, findings, applications and limitations when the paper supports them. Open a page link for the passage and the original page. For papers with at least 12 pages, **Detailed guide** opens a second reading path when enough passages are available. Jump to a section or enter an original page number to inspect figures, tables and appendices before citing. Text extraction can miss details. Key terms come from a small editorial glossary.
 - **Ask** suggests questions based on the sections it finds. Ask a follow-up about a list of options or a technical term. Page links open the original evidence. Glossary entries cite examples of usage. **Open Google Scholar Labs** opens a separate tab for finding other papers without passing along your question or document. It can miss a fact or choose a related sentence that does not answer the question.
+- **Read & highlight** opens a selectable PDF page. Drag across a sentence and choose **Explain simply**, **Define terms**, **Ask**, **Save** or **Copy citation**. The same tools are available on a cited passage. A compact glossary and phrase rules support common research terms. With Local AI enabled in Ask, an open reader can also try an on-device rewrite. If a selection is hard to interpret, try a complete sentence. Ask here is restricted to the selected text.
+- **Notebook** saves the original quote, source title, page, available citation metadata and any answer you bookmarked. Add a note and comma-separated tags, search across papers, or export the visible results as Markdown. Reopen the source from the library or choose the original upload again. The browser verifies a reselected file by its SHA-256 fingerprint before opening it.
 - **Search** shows matching passages. Open **Advanced** to compare keyword, semantic and hybrid retrieval.
 - **Compare** aligns two papers by section. Pick a suggested library paper or upload a second PDF for temporary comparison. Each column opens its own evidence. Similarity alone cannot establish agreement or a citation relationship.
 - **Library** finds papers by topic. Its Ask tab uses the original short-answer model. The saved benchmark describes that workflow.
+
+**Notebook privacy.** Only explicit saves persist. Notes are stored in this browser profile on this site. They are visible to others with profile access and are lost when site data is cleared. Export a copy first. The notebook does not store the PDF or sync entries to the server. Explain, Define and passage questions send the selected text to CiteFlow. Copy and Save run locally. Highlights in reopened PDFs depend on a unique text match.
 
 **Local AI** is optional in a paper’s Ask tab. It uses an installed browser model if available. Otherwise you can choose a download of about 407 MB including Qwen3 0.6B from Hugging Face. Rewriting runs on the device without an API key. When the first part of an answer is long, CiteFlow can offer a simpler version alongside the original wording. The model can make mistakes. Check the cited page, especially for numbers and qualifications. To clear the cached weights, choose **Turn off** and **Remove download**.
 

@@ -2,8 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import {
   ArrowUpRight,
   Upload,
-  Check,
-  Copy,
+  BookOpen,
   ExternalLink,
   ChevronRight,
 } from "lucide-react";
@@ -21,13 +20,15 @@ import {
   request,
 } from "./api";
 
+import { Save, CopyText } from "./Saved";
 export type PaperProps = { paper: Paper; inspect: (v: View) => void };
 
 export function CitedLine({
   paper,
   inspect,
   line,
-}: PaperProps & { line: ReadingLine }) {
+  question,
+}: PaperProps & { line: ReadingLine; question?: string }) {
   const { page_number, char_start, char_end } = line.source;
   const i = line.focus ? line.text.indexOf(line.focus) : -1;
   return (
@@ -58,32 +59,18 @@ export function CitedLine({
       >
         p. {page_number}
       </button>
+      <Save
+        compact
+        item={{
+          doc: paper.doc,
+          page: page_number,
+          quote: line.source.text,
+          answer: line.text,
+          kind: line.glossary ? "Glossary" : question ? "Answer" : "Finding",
+          question,
+        }}
+      />
     </>
-  );
-}
-
-function CopyText({ label, text }: { label: string; text: string }) {
-  const [status, setStatus] = useState("");
-  useEffect(() => {
-    if (!status) return;
-    const id = setTimeout(() => setStatus(""), 2600);
-    return () => clearTimeout(id);
-  }, [status]);
-  return (
-    <button
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setStatus("Copied");
-        } catch {
-          setStatus("Clipboard unavailable");
-        }
-      }}
-      aria-live="polite"
-    >
-      {status === "Copied" ? <Check size={15} /> : <Copy size={15} />}
-      {status || label}
-    </button>
   );
 }
 
@@ -261,6 +248,10 @@ export function Brief({ paper, inspect }: PaperProps) {
           </div>
         )}
         <div className="paper-tools">
+          <button onClick={() => jump(1)}>
+            <BookOpen size={16} />
+            Read &amp; highlight
+          </button>
           <button
             aria-pressed={size === "large"}
             onClick={() => {

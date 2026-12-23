@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { fingerprint as identify } from "./api";
 import {
   GlobalWorkerOptions,
   getDocument,
@@ -40,10 +41,7 @@ export async function extract(
 ) {
   const data = await file.arrayBuffer();
   signal?.throwIfAborted();
-  const hash = await crypto.subtle.digest("SHA-256", data);
-  const fingerprint = Array.from(new Uint8Array(hash), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
+  const fingerprint = await identify(data);
   signal?.throwIfAborted();
   const job = getDocument({ data, enableXfa: false, maxImageSize: 16000000 });
   let stopping: Promise<void> | undefined;
