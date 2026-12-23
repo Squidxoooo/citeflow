@@ -2,7 +2,8 @@
 
 import re
 
-from citeflow.conversation import TERMS, _simple_sentence
+from citeflow.chat import OVERVIEW, normalize
+from citeflow.conversation import DEFINE, SIMPLER, TERMS, _simple_sentence
 from citeflow.paper_text import readable
 from citeflow.retrieval import tokens
 
@@ -57,9 +58,8 @@ PLAIN = (
 )
 
 
-def explain_selection(text):
-    """Only return a rewrite when we have a useful change. Never discard a measurement."""
-    clean = readable(text)
+def selection_terms(text, requested=None):
+    """Look across a whole selection, including fragments missed by sentence splitting."""
     words = " ".join(tokens(text))
     terms = []
     for key in sorted(DEFINITIONS, key=len, reverse=True):
@@ -74,6 +74,8 @@ def explain_selection(text):
             continue
         if key == "transformer" and re.search("voltage|power|electric", words):
             continue
+        if requested is not None and key != requested:
+            continue
         terms.append(
             {
                 "term": key.upper()
@@ -85,6 +87,37 @@ def explain_selection(text):
         words = words[: m.start()] + " " + words[m.end() :]
         if len(terms) == 5:
             break
+    return terms
+
+
+def selection_reply(text, question):
+    """Handle direct reading aids before invoking the general question reader."""
+    prompt = normalize(question)
+    if (
+        OVERVIEW.fullmatch(prompt)
+        or SIMPLER.fullmatch(prompt)
+        or prompt
+        in {"what does this passage mean", "what is this passage about", "explain this passage"}
+    ):
+        aid = explain_selection(text)
+        if aid["simple"]:
+            return [{"text": aid["simple"]}]
+        terms = aid["terms"][:2]
+    else:
+        match = DEFINE.fullmatch(prompt)
+        requested = match[1] if match else prompt
+        if requested not in DEFINITIONS:
+            requested = requested.removesuffix("s")
+        if requested not in DEFINITIONS:
+            return None
+        terms = selection_terms(text, requested)
+    return [{"text": item["term"] + " — " + item["definition"], "glossary": True} for item in terms]
+
+
+def explain_selection(text):
+    """Only return a rewrite when we have a useful change. Never discard a measurement."""
+    clean = readable(text)
+    terms = selection_terms(text)
     simple = _simple_sentence(clean)
     for pattern, replacement in PLAIN:
         simple = re.sub(pattern, replacement, simple)

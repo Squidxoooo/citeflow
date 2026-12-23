@@ -20,7 +20,7 @@ from citeflow.chunking import ChunkingError, page_windows
 from citeflow.conversation import SIMPLER, compose, direct_reply, simpler_reply
 from citeflow.ingest import IngestionError, PaperLimit, ingest_stream, text_metadata
 from citeflow.models import FlanReader, MiniLM, low_memory
-from citeflow.passages import explain_selection
+from citeflow.passages import explain_selection, selection_reply
 from citeflow.retrieval import Index, Method, Passage, shortlist
 from citeflow.store import Library
 from citeflow.summary import summarize
@@ -33,6 +33,7 @@ MAX_TEXT = 1_000_000
 class Selection(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     text: str = Field(min_length=1, max_length=3000)
+    question: str | None = Field(default=None, min_length=1, max_length=500)
 
 
 class TemporaryPaper(BaseModel):
@@ -293,7 +294,22 @@ def create_app():
     @app.post("/api/passage")
     def passage(selection: Selection, response: Response):
         response.headers["Cache-Control"] = "no-store"
-        return explain_selection(selection.text)
+        if selection.question is None:
+            return explain_selection(selection.text)
+        lines = selection_reply(selection.text, selection.question)
+        if lines is None:
+            scoped = Chat(
+                temporary=TemporaryPaper(filename="selection.pdf", pages=[selection.text]),
+                question=selection.question,
+            )
+            lines = chat(scoped, response)["lines"]
+        # The viewer owns the original page and quote. Synthetic offsets for this
+        # one excerpt would incorrectly point to page one of the full PDF.
+        return {
+            "lines": [
+                {"text": line["text"], "glossary": bool(line.get("glossary"))} for line in lines
+            ]
+        }
 
     @app.post("/api/chat")
     def chat(query: Chat, response: Response):
