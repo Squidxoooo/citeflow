@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -13,16 +13,15 @@ import {
 import {
   type Doc,
   type Paper,
-  type ReadingLine,
   type Results,
   type View,
   request,
   message,
 } from "./api";
-import { canExplain, explain } from "./explain";
+import { Conversation, ScholarLink } from "./Conversation";
 import { PageViewer } from "./Inspect";
 
-import { Brief, Compare, CitedLine, Papers, type PaperProps } from "./Reading";
+import { Brief, Compare, Papers } from "./Reading";
 const modes = [
   { id: "summary", label: "Summary", icon: FileText },
   { id: "ask", label: "Ask", icon: MessageCircle },
@@ -30,212 +29,6 @@ const modes = [
   { id: "compare", label: "Compare", icon: Columns2 },
 ] as const;
 type Mode = (typeof modes)[number]["id"];
-
-type Turn = { question: string; lines: ReadingLine[] };
-
-function Reply({
-  turn,
-  paper,
-  inspect,
-  device,
-}: PaperProps & { turn: Turn; device: boolean }) {
-  const { question, lines } = turn;
-  const [plain, setPlain] = useState<ReadingLine | null>(null);
-  const [status, setStatus] = useState<"idle" | "busy" | "failed">("idle");
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
-
-  async function simplify() {
-    if (plain) {
-      setPlain(null);
-      return;
-    }
-    const job = new AbortController();
-    controller.current = job;
-    setStatus("busy");
-    const timeout = window.setTimeout(() => job.abort(), 20000);
-    try {
-      const result = await explain(question, lines, job.signal);
-      if (!result || job.signal.aborted) throw new Error();
-      setPlain(result);
-      setStatus("idle");
-    } catch {
-      setStatus("failed");
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
-  return (
-    <article>
-      <h2>{question}</h2>
-      <div className="speaker">
-        <img src="/mark.svg" width={21} alt="" />
-        CiteFlow
-      </div>
-      {lines.length ? (
-        (plain ? [plain] : lines).map((line, j) => (
-          <p key={j}>
-            <CitedLine line={line} paper={paper} inspect={inspect} />
-          </p>
-        ))
-      ) : (
-        <p>
-          I couldn’t verify that in this paper. Try a narrower question or look
-          up a term in Search.
-        </p>
-      )}
-      {device && !!lines.length && (
-        <div className="explain">
-          {plain && <span>On-device AI · Check the source</span>}
-          {status === "failed" && <span>Couldn't simplify this answer.</span>}
-          <button disabled={status === "busy"} onClick={() => void simplify()}>
-            {plain
-              ? "Show original answer"
-              : status === "busy"
-                ? "Simplifying…"
-                : "Explain simply"}
-          </button>
-        </div>
-      )}
-    </article>
-  );
-}
-
-function Conversation({ paper, inspect }: PaperProps) {
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [device, setDevice] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    void canExplain().then(setDevice);
-  }, []);
-  useEffect(() => {
-    if (turns.length && form.current?.getClientRects().length) {
-      form.current.scrollIntoView({ block: "nearest" });
-    }
-  }, [turns]);
-  const job = useRef<AbortController | null>(null);
-  useEffect(() => () => job.current?.abort(), []);
-  const [query, setQuery] = useState("");
-  const [pending, setPending] = useState("");
-  const [error, setError] = useState("");
-  const previous = turns[turns.length - 1];
-  const sample = paper.doc.metadata.paper === "hdbscan";
-  const prompts = [...paper.summary.prompts];
-  if (sample)
-    prompts.push("Which outlier detector does the hdbscan library support?");
-  async function ask(input: string) {
-    const question = input.trim();
-    if (!question || pending) return;
-    setPending(question);
-    setQuery("");
-    setError("");
-    const scope = paper.temporary
-      ? {
-          temporary: {
-            filename: paper.doc.filename,
-            pages: paper.temporary.pages,
-          },
-        }
-      : { document_id: paper.doc.document_id };
-    try {
-      job.current = new AbortController();
-      const { lines } = await request<{ lines: ReadingLine[] }>("/api/chat", {
-        signal: job.current.signal,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question,
-          previous: previous?.lines.length ? previous.question : undefined,
-          ...scope,
-        }),
-      });
-      setTurns((old) => [...old, { question, lines }]);
-    } catch (e) {
-      setQuery(question);
-      setError(message(e));
-    } finally {
-      setPending("");
-    }
-  }
-  return (
-    <div className="query chat">
-      <div aria-live="polite">
-        {turns.map((turn, i) => (
-          <Reply
-            key={i}
-            turn={turn}
-            paper={paper}
-            inspect={inspect}
-            device={device}
-          />
-        ))}
-        {pending && (
-          <article>
-            <h2>{pending}</h2>
-            <p role="status">Checking the paper…</p>
-          </article>
-        )}
-      </div>
-      <form
-        className="compose"
-        ref={form}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask(query);
-        }}
-      >
-        <div className="chat-label">
-          <label htmlFor="ask-paper">
-            {turns.length || pending ? "Follow up" : "Ask about this paper"}
-          </label>
-          {!!turns.length && (
-            <button
-              type="button"
-              disabled={!!pending}
-              onClick={() => {
-                setTurns([]);
-                setError("");
-                setQuery("");
-              }}
-            >
-              Clear chat
-            </button>
-          )}
-        </div>
-        <div className="query-row">
-          <input
-            id="ask-paper"
-            maxLength={500}
-            required
-            value={query}
-            disabled={!!pending}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              turns.length
-                ? "Ask another question…"
-                : "What would you like to know?"
-            }
-          />
-          <button className="primary" disabled={!!pending || !query.trim()}>
-            Ask{pending && <LoaderCircle className="spin" />}
-          </button>
-        </div>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      {!turns.length && !pending && !error && (
-        <div className="prompts">
-          {prompts.slice(0, 4).map((q) => (
-            <button key={q} onClick={() => void ask(q)}>
-              {q}
-              <ChevronRight size={15} />
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function preview(value: string, query: string) {
   const text = value.replace(/\s+/g, " ").trim();
@@ -499,12 +292,15 @@ export function Reader({
           {tool === "ask" && paper ? (
             <Conversation paper={paper} inspect={setView} />
           ) : (
-            <QueryPanel
-              paper={paper}
-              docs={docs}
-              mode={tool}
-              inspect={setView}
-            />
+            <>
+              <QueryPanel
+                paper={paper}
+                docs={docs}
+                mode={tool}
+                inspect={setView}
+              />
+              {tool === "ask" && <ScholarLink />}
+            </>
           )}
         </div>
       ))}

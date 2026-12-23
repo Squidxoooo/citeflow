@@ -428,8 +428,10 @@ function App() {
             <h3>Ask or search</h3>
             <p>
               Ask about a method, result or limitation, then follow up. CiteFlow
-              uses the open paper and may miss details. Check the cited
-              passages. Search finds related passages by wording and meaning.
+              links answers to the open paper. Check the cited passages for
+              context. Local AI can rephrase answers on your device. Search
+              finds passages by wording and meaning. Google Scholar Labs opens
+              in a separate tab without your question or paper.
             </p>
             <h3>Connect studies</h3>
             <p>

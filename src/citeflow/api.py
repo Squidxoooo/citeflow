@@ -15,8 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
-from citeflow.chat import answer_document, overview_reply
+from citeflow.chat import answer_document, normalize, overview_reply
 from citeflow.chunking import ChunkingError, page_windows
+from citeflow.conversation import SIMPLER, compose, direct_reply, simpler_reply
 from citeflow.ingest import IngestionError, PaperLimit, ingest_stream, text_metadata
 from citeflow.models import FlanReader, MiniLM, low_memory
 from citeflow.retrieval import Index, Method, Passage, shortlist
@@ -83,7 +84,15 @@ class Query(Question):
     k: int = Field(default=5, ge=1, le=10)
 
 
+class SourceRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page_number: int = Field(ge=1)
+    char_start: int = Field(ge=0)
+    char_end: int = Field(gt=0)
+
+
 class Chat(Question):
+    anchors: list[SourceRef] = Field(default_factory=list, max_length=3)
     previous: str = Field(default="", max_length=500)
 
 
@@ -291,15 +300,25 @@ def create_app():
                 report = library.ingestion(query.document_id)
                 if report is None:
                     raise HTTPException(404, "Paper unavailable.")
-            lines = overview_reply(report, query.question, query.previous)
+            prompt = normalize(query.question)
+            lines = direct_reply(report["pages"], prompt, query.anchors)
+            if lines is None:
+                question = (
+                    query.previous
+                    if SIMPLER.fullmatch(prompt) and query.previous
+                    else query.question
+                )
+                lines = overview_reply(report, question, query.previous)
             if lines is None:
                 idx = index(query)
                 if reader is None and idx.passages:
                     reader = FlanReader()
-                lines = answer_document(
-                    idx, reader, report["pages"], query.question, query.previous
-                )
-            return {"lines": lines, "abstained": not lines}
+                lines = answer_document(idx, reader, report["pages"], question, query.previous)
+            lines = compose(lines, prompt)
+            result = {"lines": lines, "abstained": not lines}
+            if lines and not SIMPLER.fullmatch(prompt):
+                result["simpler"] = simpler_reply(lines)
+            return result
 
     @app.post("/api/ask")
     def ask(query: Query, response: Response):
