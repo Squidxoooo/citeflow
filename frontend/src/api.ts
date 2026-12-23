@@ -34,7 +34,12 @@ export type Excerpt = {
   char_end: number;
   text: string;
 };
-export type ReadingLine = { text: string; focus?: string; source: Excerpt };
+export type ReadingLine = {
+  text: string;
+  focus?: string;
+  glossary?: boolean;
+  source: Excerpt;
+};
 export type Summary = {
   overview: ReadingLine | null;
   metadata?: Doc["metadata"];

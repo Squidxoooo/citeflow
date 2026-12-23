@@ -113,3 +113,69 @@ def test_single_document_semantic_answer_and_unknowns(client):
     for request in [temp | {"question": q}, scope | {"question": "How much does this cost?"}]:
         result = client.post("/api/chat", json=request).json()
         assert result == {"abstained": True, "lines": []}
+
+
+def test_follow_up_resolves_an_option_from_the_cited_sentence(client):
+    listing = (
+        "Orchid comes in three sizes: Max for research, Base for large teams, "
+        "and Mini for on-device applications."
+    )
+    scope = {"temporary": {"filename": "orchid.pdf", "pages": ["Introduction", listing]}}
+    question = "What are the different sizes of Orchid?"
+    first = client.post("/api/chat", json=scope | {"question": question}).json()
+    source = first["lines"][0]["source"]
+    assert source["text"] == listing
+    assert source["page_number"] == 2
+    anchor = {k: source[k] for k in ("page_number", "char_start", "char_end")}
+    context = scope | {"previous": question, "anchors": [anchor]}
+    reply = client.post(
+        "/api/chat", json=context | {"question": "Which one runs on a phone?"}
+    ).json()
+    answer = reply["lines"][0]
+    assert answer["source"] == source
+    assert answer["focus"] == "Mini"
+    assert "directly on a device" in answer["text"]
+    assert "Max" not in answer["text"]
+    negative = client.post(
+        "/api/chat", json=context | {"question": "Which one is not for research?"}
+    ).json()
+    assert negative["abstained"]
+    extra = context | {"question": "Simpler", "anchors": [source]}
+    assert client.post("/api/chat", json=extra).status_code == 422
+    assert client.post("/api/chat", json=extra | {"anchors": [anchor] * 4}).status_code == 422
+
+
+def test_follow_up_does_not_use_a_clipped_quote_or_other_page():
+    from citeflow.api import SourceRef
+    from citeflow.conversation import direct_reply
+
+    text = "We did not find any improvement."
+    refs = [
+        SourceRef(page_number=1, char_start=11, char_end=len(text)),
+        SourceRef(page_number=2, char_start=0, char_end=len(text)),
+    ]
+    pages = [{"page_number": 1, "text": text}]
+    assert direct_reply(pages, "explain that more simply", refs) is None
+
+
+def test_answers_keep_numbers_and_separate_glossary_from_the_paper(client):
+    pages = [
+        "We introduce Willow, a multimodal model for comparing image captions. "
+        "Our most capable model, Willow Large, achieves new state-of-the-art "
+        "results in 12 of 16 benchmarks we report on."
+    ]
+    scope = {"temporary": {"filename": "willow.pdf", "pages": pages}}
+
+    def ask(question):
+        return client.post("/api/chat", json=scope | {"question": question}).json()
+
+    definition = ask("What is Willow in simple words?")["lines"][0]
+    assert definition["text"].startswith("Willow is a")
+    assert definition["source"]["text"].startswith("We introduce")
+    term = ask("What does multimodal mean?")["lines"][0]
+    assert term["glossary"] and "multimodal" in term["source"]["text"]
+    assert ask("What is self-attention?")["abstained"]
+    result = ask("What was the main finding?")
+    assert "12 of 16" in result["lines"][0]["text"]
+    assert "12 out of 16" in result["simpler"][0]["text"]
+    assert result["simpler"][0]["source"] == result["lines"][0]["source"]

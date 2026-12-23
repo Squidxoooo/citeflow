@@ -22,7 +22,8 @@ OVERVIEW = re.compile(
     rf"(?:explain|summari[sz]e|describe|sum up|tell me about)(?: (?:{DOCUMENT}))?|"
     rf"(?:what (?:is|s|are) |give me |show me |tell me |list )?"
     rf"(?:(?:the|a) )?(?:brief |short )?{TOPIC}(?: (?:of|in|from) (?:{DOCUMENT}))?|"
-    r"tldr|tl dr)"
+    r"what (?:problem|question) (?:does|did) (?:this|it|this paper|the paper) "
+    r"(?:address|tackle|solve|answer)|what(?: s| is) the point|tldr|tl dr|eli5)"
 )
 MORE = {"tell me more", "more", "go on", "elaborate", "explain further", "what else"}
 IGNORED = STOP | set(
@@ -34,7 +35,12 @@ IGNORED = STOP | set(
 def normalize(question: str):
     text = " ".join(tokens(question))
     text = re.sub(r"^(?:please |can you |could you )+", "", text)
-    return re.sub(r" (?:please|in (?:simple|plain) (?:terms|language|english|words))$", "", text)
+    return re.sub(
+        r" (?:please|in (?:simple|plain|simpler) (?:terms|language|english|words)|"
+        r"like i(?: m| am)? [0-9]+|for (?:me|a beginner))$",
+        "",
+        text,
+    )
 
 
 # Only whole, generic prompts can skip semantic search. A specific question like
@@ -46,7 +52,8 @@ SECTION_QUESTIONS = {
         r"(?:what|which) (?:method|methods|approach) (?:did they use|was used|were used)"
     ),
     "results": (
-        r"what (?:were|are) (?:the )?(?:main |key )?(?:findings|results|outcomes)|"
+        r"what (?:was|is|were|are|s) (?:the )?(?:main |key |biggest )?"
+        r"(?:findings?|results?|outcomes?|takeaways?)|"
         r"what did (?:they|the authors|the study) find"
     ),
     "limits": (
@@ -68,8 +75,8 @@ METRIC = (
     r"how accurate (?:is|was) (.+)"
 )
 DESIGN = (
-    r"how did (?:they|the authors|the researchers) (?:test|evaluate|assess) (.+)|"
-    r"how (?:is|was) (.+) (?:tested|evaluated|assessed)|how does (.+) work"
+    r"how did (?:they|the authors|the researchers) (?:test|evaluate|assess|train) (.+)|"
+    r"how (?:is|was) (.+) (?:tested|evaluated|assessed|trained)|how does (.+) work"
 )
 
 
@@ -81,6 +88,13 @@ def targeted_answer(report, prompt):
     subject = next(value for value in match.groups() if value)
     generic = subject in {"it", "this", "the model", "the tool", "the system"}
     brief = summarize(report)
+    lead = brief["overview"]
+    if lead and not metric and prompt.endswith(" work"):
+        core = lead["text"]
+        if subject.removeprefix("the ") in tokens(core) and re.search(
+            r"(?i)based (?:solely )?on|relies on|uses ", core
+        ):
+            return [lead]
     for section in brief["sections"]:
         if section["kind"] != ("results" if metric else "method"):
             continue
@@ -90,6 +104,10 @@ def targeted_answer(report, prompt):
                 r"\b(?:correct|accuracy|accurate|scored?|success rate|answered correctly)\b",
                 text,
                 re.I,
+            ):
+                continue
+            if re.search(r"\btrain(?:ed)?\b", prompt) and not re.search(
+                r"\btrain(?:ed|ing)?\b", text, re.I
             ):
                 continue
             context = text
@@ -115,6 +133,16 @@ def section_answer(report, prompt):
     lead = brief["overview"]
     if lead and re.search(CUES[target], lead["text"], re.I):
         return [lead]
+    # Short abstracts sometimes report a score in the present tense without
+    # a Results heading. Use an explicit measured result from the same paper.
+    if target == "results":
+        for item in brief["points"]:
+            if re.search(
+                r"\b(?:achieves?|scores?|outperforms?)\b[^.]{0,70}\d",
+                item["text"],
+                re.I,
+            ):
+                return [item]
     return []
 
 
@@ -163,21 +191,30 @@ def _rank(index, pages, question, previous):
     ):
         return []
     query = f"{topic} {previous}" if follow and not more else topic
-    hits = index.search(query, "hybrid", 5)
+    hits = index.search(query, "hybrid", 6)
+    # Specific lists often sit outside the passages dominated by a repeated paper title.
+    listing = re.search(
+        r"\b(?:sizes|variants|versions|types|kinds|categories|stages|steps)\b", prompt
+    )
     # Select complete sentences intersecting a top passage, even at a window boundary.
     ranges = [h.passage for h in hits]
     candidates = [
         s
-        for s in sentences(pages)
-        if len(s.text) <= 540
+        for s in sentences(pages, include_appendix=True)
+        if len(s.text) <= 600
         and not s.text.isupper()
-        and any(
-            s.page_number == p.page_number
-            and s.char_start < p.char_end
-            and s.char_end > p.char_start
-            for p in ranges
+        and (
+            listing
+            and listing[0] in s.text.lower()
+            and ":" in s.text
+            or any(
+                s.page_number == p.page_number
+                and s.char_start < p.char_end
+                and s.char_end > p.char_start
+                for p in ranges
+            )
         )
-    ]
+    ][:50]
     if not candidates:
         return []
     texts = [readable(s.text) for s in candidates]
@@ -199,6 +236,14 @@ def _rank(index, pages, question, previous):
         phrase = bool(pairs.intersection(zip(row, row[1:])))
         meaning = 0.8 * similarity[i] + 0.2 * contextual[i]
         score = meaning + 0.65 * overlap + 0.2 * phrase
+        if listing and listing[0] in row and ":" in texts[i]:
+            score += 0.7
+        if not texts[i][:1].isupper() or not texts[i].endswith((".", "!", "?")):
+            score -= 0.15
+        if re.search(
+            r"(?i)\b(?:see|shown in) (?:figure|table)|\bcontribut(?:ed|ions)|\bwe thank", texts[i]
+        ):
+            score -= 0.45
         # Preserve semantic matches with no shared words. A rare exact phrase can
         # also distinguish evidence whose subject was named in the previous sentence.
         if (similarity[i] >= 0.29 and score >= 0.37) or (phrase and overlap >= 0.5):
@@ -211,13 +256,17 @@ def answer_document(index, reader, pages, question, previous=""):
     """Keep evidence intact when a generated short answer cannot be verified."""
     prompt = normalize(question)
     candidates = _rank(index, pages, question, previous)
-    if re.search(r"\b(?:different|differ|compare|difference|unlike)\b", prompt):
+    if re.search(r"\b(?:differ|compare|difference|unlike)\b|different (?:from|than|to)", prompt):
         candidates = [
             c
             for c in candidates
             if re.search(
                 r"\b(?:unlike|compared|than|different|whereas|contrast|versus|vs)\b", c.text, re.I
             )
+        ]
+    if re.search(r"\bhow (?:much|many)\b", prompt):
+        candidates = [
+            c for c in candidates if re.search(r"\d|\b(?:one|two|three|four|five)\b", c.text, re.I)
         ]
     years = set(re.findall(r"\b(?:19|20)\d{2}\b", prompt))
     if years:
