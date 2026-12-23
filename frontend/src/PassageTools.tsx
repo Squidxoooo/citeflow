@@ -15,6 +15,7 @@ type ReadingAid = {
   local?: boolean;
   terms: { term: string; definition: string }[];
 };
+type PassageAnswer = Pick<ReadingLine, "text" | "glossary">;
 type Mode = "define" | "explain" | "ask";
 
 export function PassageTools({
@@ -36,7 +37,7 @@ export function PassageTools({
   const [question, setQuestion] = useState("");
   const [reply, setReply] = useState<{
     question: string;
-    lines: ReadingLine[];
+    lines: PassageAnswer[];
   }>();
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
@@ -60,19 +61,12 @@ export function PassageTools({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
-      body: JSON.stringify(
-        asking
-          ? {
-              question: q,
-              temporary: { filename: "selection.pdf", pages: [quote] },
-            }
-          : { text: quote },
-      ),
+      body: JSON.stringify({ text: quote, question: q }),
     };
     try {
       if (asking) {
-        const { lines } = await request<{ lines: ReadingLine[] }>(
-          "/api/chat",
+        const { lines } = await request<{ lines: PassageAnswer[] }>(
+          "/api/passage",
           init,
         );
         controller.signal.throwIfAborted();

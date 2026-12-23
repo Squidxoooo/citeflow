@@ -240,3 +240,32 @@ def test_implementation_answer_needs_the_request_in_context(client):
     reply = client.post("/api/chat", json=payload).json()["lines"][0]
     assert "InferenceData" in reply["text"] and "InferenceData" in reply["source"]["text"]
     assert reply["source"]["page_number"] == 2
+
+
+def test_passage_questions_use_the_selection_even_across_partial_sentences(client):
+    # Dragging one line on page 1 of the bundled clustering paper cuts two sentences.
+    text = (
+        "stability over epsilon. This allows HDBSCAN to find clusters of varying densities (unlike"
+    )
+    aid = client.post("/api/passage", json={"text": text}).json()
+    assert not aid["simple"]
+    for q in ("What is epsilon?", "Define epsilon", "What does epsilon mean?"):
+        result = client.post("/api/passage", json={"text": text, "question": q})
+        assert result.headers["cache-control"] == "no-store"
+        line = result.json()["lines"][0]
+        assert line["glossary"] and "neighbors" in line["text"]
+        assert "source" not in line
+    absent = client.post("/api/passage", json={"text": text, "question": "What is fine tuning?"})
+    assert absent.json() == {"lines": []}
+    selected = client.post("/api/passage", json={"text": "UMAP", "question": "What is UMAP?"})
+    assert selected.json()["lines"][0]["glossary"]
+    invalid = client.post("/api/passage", json={"text": "UMAP", "question": "   "})
+    assert invalid.status_code == 422
+
+
+def test_passage_reader_only_has_the_selected_words(client):
+    text = "We trained the models for 12 hours using the same dataset."
+    result = client.post(
+        "/api/passage", json={"text": text, "question": "How long did training take?"}
+    )
+    assert "12 hours" in result.json()["lines"][0]["text"]
