@@ -101,7 +101,7 @@ class Index:
         return [Hit(self.passages[i], float(score)) for i, score in ranking[:k]]
 
 
-def shortlist(passages: list[Passage], question: str) -> list[Passage]:
+def shortlist(passages: list[Passage], question: str, *, chat: bool = False) -> list[Passage]:
     """Limit per-request encoding on long, temporary papers.
 
     Keep the strongest lexical hits plus coverage throughout the paper. If no
@@ -112,6 +112,22 @@ def shortlist(passages: list[Passage], question: str) -> list[Passage]:
     hits = Index(passages).search(question, "bm25", 32)
     if not hits:
         return passages
+    # Chat also reranks sentences. When the query has distinctive anchors,
+    # spend fewer CPU passes embedding entire windows. Keep uniform coverage.
+    anchors = {word for word in tokens(question) if len(word) >= 4} - {
+        "which",
+        "what",
+        "this",
+        "that",
+        "paper",
+        "does",
+        "were",
+        "have",
+        "about",
+        "from",
+    }
+    if chat and any(len(anchors.intersection(tokens(h.passage.text))) >= 2 for h in hits[:3]):
+        hits = hits[:12]
     selected = {hit.passage.chunk_id for hit in hits}
     # Uniform samples include both the first and last passage.
     selected.update(passages[(len(passages) - 1) * i // 15].chunk_id for i in range(16))

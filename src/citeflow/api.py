@@ -15,11 +15,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
-from citeflow.chat import answer_document, normalize, overview_reply
+from citeflow.chat import answer_document, normalize, overview_reply, score_table
 from citeflow.chunking import ChunkingError, page_windows
 from citeflow.conversation import SIMPLER, compose, direct_reply, simpler_reply
 from citeflow.ingest import IngestionError, PaperLimit, ingest_stream, text_metadata
 from citeflow.models import FlanReader, MiniLM, low_memory
+from citeflow.passages import explain_selection
 from citeflow.retrieval import Index, Method, Passage, shortlist
 from citeflow.store import Library
 from citeflow.summary import summarize
@@ -27,6 +28,11 @@ from citeflow.summary import summarize
 MAX_MIB = 50
 MAX_PAGES = 500
 MAX_TEXT = 1_000_000
+
+
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    text: str = Field(min_length=1, max_length=3000)
 
 
 class TemporaryPaper(BaseModel):
@@ -135,7 +141,7 @@ def create_app():
                 if isinstance(query, Query) and query.method == "bm25":
                     return Index(passages)
                 if isinstance(query, Chat):
-                    passages = shortlist(passages, f"{query.question} {query.previous}")
+                    passages = shortlist(passages, f"{query.question} {query.previous}", chat=True)
                 elif isinstance(query, Query) and query.method == "hybrid":
                     passages = shortlist(passages, query.question)
                 if encoder is None:
@@ -269,15 +275,25 @@ def create_app():
             hits = corpus.search(query.question, "dense", min(60, len(corpus.passages) or 1))
             seen = {query.document_id}
             matches = []
+            # Short discovery queries otherwise pick up weak semantic matches
+            # from the five-paper demo. Keep the wider comparison threshold.
+            threshold = (
+                0.38 if query.document_id is None and len(query.question.split()) <= 8 else 0.30
+            )
             for hit in hits:
                 doc = hit.passage.document_id
-                if doc in seen or hit.score < 0.30:
+                if doc in seen or hit.score < threshold:
                     continue
                 seen.add(doc)
                 matches.append(asdict(hit))
                 if len(matches) == 5:
                     break
         return {"hits": matches}
+
+    @app.post("/api/passage")
+    def passage(selection: Selection, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return explain_selection(selection.text)
 
     @app.post("/api/chat")
     def chat(query: Chat, response: Response):
@@ -301,6 +317,9 @@ def create_app():
                 if report is None:
                     raise HTTPException(404, "Paper unavailable.")
             prompt = normalize(query.question)
+            table = score_table(report["pages"], query.question)
+            if table:
+                return {"abstained": True, "lines": [], "tablePage": table}
             lines = direct_reply(report["pages"], prompt, query.anchors)
             if lines is None:
                 question = (

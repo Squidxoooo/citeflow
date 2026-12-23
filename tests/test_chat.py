@@ -179,3 +179,64 @@ def test_answers_keep_numbers_and_separate_glossary_from_the_paper(client):
     assert "12 of 16" in result["lines"][0]["text"]
     assert "12 out of 16" in result["simpler"][0]["text"]
     assert result["simpler"][0]["source"] == result["lines"][0]["source"]
+
+
+def test_selection_explanation_and_limits(client):
+    original = (
+        "This allows HDBSCAN to find clusters of varying densities (unlike DBSCAN), "
+        "and be more robust to parameter selection."
+    )
+    res = client.post("/api/passage", json={"text": original})
+    assert res.headers["cache-control"] == "no-store"
+    result = res.json()
+    assert "dense and spread-out groups" in result["simple"]
+    assert "HDBSCAN" in [t["term"] for t in result["terms"]]
+    for invalid in [{"text": "  "}, {"text": "x" * 3001}, {"text": original, "notes": "personal"}]:
+        assert client.post("/api/passage", json=invalid).status_code == 422
+    for selected in [
+        "We find that the model may not reach 84.3% accuracy.",
+        "We observed a decline in 8 of 12 groups, including 2 of 4 test groups.",
+    ]:
+        simple = client.post("/api/passage", json={"text": selected}).json()["simple"]
+        assert not simple or ("may not reach 84.3%" in simple or "2 of 4" in simple)
+
+
+def test_column_ambiguity_links_to_source_instead_of_guessing(client):
+    header = "Orchid\nMax\nOrchid\nMini\nEXAM\nTest set\n90.1%\nsampled\n82.3%\n5-shot\n75%\n5-shot"
+    payload = {"temporary": {"filename": "paper.pdf", "pages": ["Introduction", header]}}
+    for q in [
+        "What was Orchid Max’s 5-shot accuracy on EXAM?",
+        "Why does Orchid Max have two different EXAM scores?",
+    ]:
+        reply = client.post("/api/chat", json=payload | {"question": q}).json()
+        assert reply == {"abstained": True, "lines": [], "tablePage": 2}
+
+
+@pytest.mark.skipif(not model_path("minilm").exists(), reason="Requires the pinned CPU models")
+def test_unknown_use_cases_and_unrelated_topics(client):
+    docs = {d["filename"]: d["document_id"] for d in client.get("/api/library").json()["documents"]}
+    for name, question in [
+        ("hdbscan.pdf", "Is HDBSCAN faster than DBSCAN?"),
+        ("hdbscan.pdf", "Can HDBSCAN predict heart disease?"),
+        ("corner.pdf", "Does corner.py work for real-time video?"),
+    ]:
+        result = client.post(
+            "/api/chat", json={"document_id": docs[name], "question": question}
+        ).json()
+        assert result["abstained"] and not result["lines"]
+    for topic in ["multimodal large language models", "quantum computing", "climate change"]:
+        assert not client.post("/api/related", json={"question": topic}).json()["hits"]
+    for topic in ["Bayesian analysis", "cluster stability", "Monte Carlo"]:
+        assert client.post("/api/related", json={"question": topic}).json()["hits"]
+
+
+def test_implementation_answer_needs_the_request_in_context(client):
+    docs = client.get("/api/library").json()["documents"]
+    paper = next(d for d in docs if d["filename"] == "arviz.pdf")
+    payload = {
+        "document_id": paper["document_id"],
+        "question": "Which data structure implements ArviZ's serialization functionality?",
+    }
+    reply = client.post("/api/chat", json=payload).json()["lines"][0]
+    assert "InferenceData" in reply["text"] and "InferenceData" in reply["source"]["text"]
+    assert reply["source"]["page_number"] == 2

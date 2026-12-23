@@ -3,13 +3,22 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
-import { type View, type Bench, request, message, nameOf } from "./api";
+import {
+  type View,
+  type Rewrite,
+  type Bench,
+  request,
+  message,
+  nameOf,
+} from "./api";
 
+import { PassageTools } from "./PassageTools";
 const pct = (n: number) => (n * 100).toFixed(1) + "%";
 
 export function Dialog({
@@ -22,6 +31,7 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -31,14 +41,14 @@ export function Dialog({
     <dialog
       ref={ref}
       onCancel={close}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
       <div className="dialog-inner">
         <div className="dialog-top">
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button className="icon" aria-label="Close" onClick={close}>
             <X size={20} />
           </button>
@@ -62,7 +72,15 @@ const reflow = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-export function PageViewer({ view, close }: { view: View; close: () => void }) {
+export function PageViewer({
+  view,
+  close,
+  rewrite,
+}: {
+  view: View;
+  close: () => void;
+  rewrite?: Rewrite;
+}) {
   const [number, setNumber] = useState(view.number);
   const [full, setFull] = useState(view.start === undefined);
   const [zoom, setZoom] = useState(1);
@@ -71,12 +89,15 @@ export function PageViewer({ view, close }: { view: View; close: () => void }) {
   const [page, setPage] = useState("");
   const [error, setError] = useState("");
   const url =
-    view.temporary?.url || "/api/library/" + view.doc.document_id + "/pdf";
+    view.localUrl ||
+    view.temporary?.url ||
+    "/api/library/" + view.doc.document_id + "/pdf";
   const scroll = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const ac = new AbortController();
     setPage("");
     setError("");
+    if (view.localUrl) return;
     if (view.temporary) {
       setPage(
         view.temporary.pages[number - 1] || "No selectable text on this page.",
@@ -100,12 +121,45 @@ export function PageViewer({ view, close }: { view: View; close: () => void }) {
     scroll.current?.scrollTo(0, 0);
   }, [number, full]);
   const quote =
-    view.start !== undefined && view.number === number
-      ? reflow(Array.from(page).slice(view.start, view.end).join(""))
-      : "";
+    view.number !== number
+      ? ""
+      : (view.quote ??
+        (view.start !== undefined
+          ? reflow(Array.from(page).slice(view.start, view.end).join(""))
+          : ""));
+  const [selection, setSelection] = useState("");
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setSelection("");
+    function update() {
+      const range = window.getSelection();
+      const region = container.current?.querySelector(
+        ".textLayer, .transcript-text, blockquote.passage",
+      );
+      if (
+        !range ||
+        !region ||
+        !region.contains(range.anchorNode) ||
+        !region.contains(range.focusNode)
+      )
+        return;
+      setSelection(range.toString().trim());
+    }
+    document.addEventListener("selectionchange", update);
+    return () => document.removeEventListener("selectionchange", update);
+  }, [number, zoom, full]);
+  const selected = selection || (!full ? quote : "");
   return (
     <Dialog title={full ? "Full page" : "Cited passage"} close={close}>
-      <div className="source" data-full={full}>
+      <div
+        className="source"
+        data-full={full}
+        ref={container}
+        onPointerDown={(event) => {
+          if ((event.target as HTMLElement).closest(".sheet,.passage"))
+            setSelection("");
+        }}
+      >
         <p className="paper-name">{nameOf(view.doc)}</p>
         <div className="page-controls">
           {full && (
@@ -149,12 +203,16 @@ export function PageViewer({ view, close }: { view: View; close: () => void }) {
             {fallback ? (
               <div className="transcript">
                 <p className="notice">
-                  Preview unavailable. Showing extracted text.
+                  {view.localUrl
+                    ? "Preview unavailable. Open the original PDF above."
+                    : "Preview unavailable. Showing extracted text."}
                 </p>
-                {error ||
-                  page
-                    .split(/\n\s*\n|(?<=[.!?])\s+(?=[A-Z])/)
-                    .map((s, i) => <p key={i}>{reflow(s)}</p>)}
+                <div className="transcript-text">
+                  {error ||
+                    page
+                      .split(/\n\s*\n|(?<=[.!?])\s+(?=[A-Z])/)
+                      .map((s, i) => <p key={i}>{reflow(s)}</p>)}
+                </div>
               </div>
             ) : (
               <Suspense fallback={<p role="status">Opening page…</p>}>
@@ -172,6 +230,23 @@ export function PageViewer({ view, close }: { view: View; close: () => void }) {
           <blockquote className="passage">
             {error || quote || "Loading passage…"}
           </blockquote>
+        )}
+        {(full || quote) && (
+          <PassageTools
+            rewrite={rewrite}
+            key={number + ":" + full + ":" + selected}
+            doc={view.doc}
+            page={number}
+            quote={selected}
+            clear={
+              selection
+                ? () => {
+                    window.getSelection()?.removeAllRanges();
+                    setSelection("");
+                  }
+                : undefined
+            }
+          />
         )}
         {view.start !== undefined && (
           <button

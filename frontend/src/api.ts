@@ -40,6 +40,11 @@ export type ReadingLine = {
   glossary?: boolean;
   source: Excerpt;
 };
+export type Rewrite = (
+  question: string,
+  line: ReadingLine,
+  signal: AbortSignal,
+) => Promise<ReadingLine | null>;
 export type Summary = {
   overview: ReadingLine | null;
   metadata?: Doc["metadata"];
@@ -63,6 +68,8 @@ export type Paper = {
 export type View = {
   doc: Doc;
   number: number;
+  quote?: string;
+  localUrl?: string;
   start?: number;
   end?: number;
   temporary?: Paper["temporary"];
@@ -125,6 +132,12 @@ export function validPaper(file: File) {
     file.size <= maxMiB * 1024 * 1024
   );
 }
+export async function fingerprint(data: ArrayBuffer) {
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hash), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
 async function readPages(
   file: File,
   signal?: AbortSignal,
@@ -179,7 +192,7 @@ export async function readTemporary(
   signal?.throwIfAborted();
   return {
     doc: {
-      document_id: "temporary",
+      document_id: summary.document_id,
       filename: file.name,
       pages: pages.length,
       metadata: summary.metadata ?? {},

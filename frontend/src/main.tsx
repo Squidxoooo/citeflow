@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
+  NotebookPen,
+  CircleHelp,
   ExternalLink,
   Github,
   LibraryBig,
@@ -34,7 +36,10 @@ import "@fontsource/dm-sans/latin-700.css";
 import "@fontsource/source-serif-4/latin-400.css";
 import "@fontsource/source-serif-4/latin-400-italic.css";
 import { Samples } from "./Samples";
+import { NotebookProvider } from "./Saved";
+import { Notebook } from "./Notebook";
 import "./style.css";
+import "./research.css";
 
 type Library = { documents: Doc[]; uploads_enabled: boolean };
 type Screen = "home" | "library" | "paper";
@@ -43,7 +48,7 @@ function App() {
   const [screen, setScreen] = useState<Screen>("home");
   const [library, setLibrary] = useState<Library>();
   const [paper, setPaper] = useState<Paper>();
-  const [dialog, setDialog] = useState<"help" | "evaluation">();
+  const [dialog, setDialog] = useState<"help" | "evaluation" | "notebook">();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState("");
   const [topic, setTopic] = useState("");
@@ -176,7 +181,22 @@ function App() {
               <LibraryBig size={17} />
               Library
             </button>
-            <button onClick={() => setDialog("help")}>How it works</button>
+            <button
+              onClick={() => setDialog("notebook")}
+              aria-label="Notebook"
+              className="notebook-link"
+            >
+              <NotebookPen size={17} />
+              <span>Notebook</span>
+            </button>
+            <button
+              onClick={() => setDialog("help")}
+              aria-label="How it works"
+              className="help-link"
+            >
+              <CircleHelp size={18} />
+              <span>How it works</span>
+            </button>
             <span className="divider" />
             <ThemeSwitch />
           </nav>
@@ -284,7 +304,11 @@ function App() {
               <input
                 type="search"
                 aria-label="Search the library by topic"
-                placeholder="Search the library by topic"
+                placeholder={
+                  !saves && docs.length
+                    ? "Search " + docs.length + " library papers by topic"
+                    : "Search the library by topic"
+                }
                 value={topic}
                 maxLength={500}
                 onChange={(e) => setTopic(e.target.value)}
@@ -410,6 +434,13 @@ function App() {
           </div>
         </div>
       </footer>
+      {dialog === "notebook" && (
+        <Notebook
+          paper={paper}
+          docs={docs}
+          close={() => setDialog(undefined)}
+        />
+      )}
       {dialog === "help" && (
         <Dialog title="How CiteFlow works" close={() => setDialog(undefined)}>
           <div className="instructions">
@@ -432,6 +463,15 @@ function App() {
               context. Local AI can rephrase answers on your device. Search
               finds passages by wording and meaning. Google Scholar Labs opens
               in a separate tab without your question or paper.
+            </p>
+            <h3>Highlight and save</h3>
+            <p>
+              Choose Read &amp; highlight to select text on a PDF page. CiteFlow
+              can simplify supported phrases, define terms or answer a question
+              about just that selection. These actions send the selection to
+              CiteFlow. Use the bookmark beside any finding to keep it with its
+              source. Your notebook lives in this browser and can be exported as
+              Markdown. Anyone using the same browser profile can read it.
             </p>
             <h3>Connect studies</h3>
             <p>
@@ -465,4 +505,8 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <NotebookProvider>
+    <App />
+  </NotebookProvider>,
+);

@@ -4,6 +4,7 @@ import {
   GlobalWorkerOptions,
   getDocument,
   Util,
+  TextLayer,
   type PDFPageProxy,
 } from "pdfjs-dist/legacy/build/pdf.mjs";
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
@@ -89,6 +90,8 @@ export default function PdfPage({
   useEffect(() => {
     if (!pdf) return;
     let stopped = false;
+    let layer: TextLayer | undefined;
+    let resize: ResizeObserver | undefined;
     let render: ReturnType<PDFPageProxy["render"]> | undefined;
     const el = host.current!;
     el.replaceChildren();
@@ -118,7 +121,27 @@ export default function PdfPage({
           ? await highlight(page, canvas, scale, quote).catch(() => undefined)
           : undefined;
       if (!stopped) {
-        el.replaceChildren(canvas);
+        const overlay = document.createElement("div");
+        overlay.className = "textLayer";
+        el.replaceChildren(canvas, overlay);
+        // Use CSS pixels for selection. The canvas bitmap is independently
+        // scaled for device pixel ratio and capped for memory on large pages.
+        const natural = page.getViewport({ scale: 1 });
+        const align = () =>
+          overlay.style.setProperty(
+            "--total-scale-factor",
+            String((canvas.clientWidth / width) * natural.userUnit),
+          );
+        align();
+        resize = new ResizeObserver(align);
+        resize.observe(canvas);
+        layer = new TextLayer({
+          container: overlay,
+          viewport: natural,
+          textContentSource: page.streamTextContent(),
+        });
+        await layer.render();
+        if (stopped) return;
         setBusy(false);
         const sheet = el.parentElement;
         if (top !== undefined && sheet)
@@ -134,6 +157,8 @@ export default function PdfPage({
     return () => {
       stopped = true;
       render?.cancel();
+      layer?.cancel();
+      resize?.disconnect();
     };
   }, [pdf, number, quote, zoom, failed]);
   return (

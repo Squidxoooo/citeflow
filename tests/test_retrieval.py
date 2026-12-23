@@ -57,3 +57,13 @@ def test_long_upload_shortlist_retains_interior_evidence_and_page_range():
     assert chunks[57] in result
     assert shortlist(chunks, "paraphrase") == chunks
     assert shortlist(chunks[:65], "survey") == chunks[:65]
+
+
+def test_chat_shortlist_preserves_range_and_falls_back_on_weak_matches():
+    chunks = [passage(str(i), "background review") for i in range(150)]
+    chunks[66] = passage("66", "rainfall review in the mountains")
+    selected = shortlist(chunks, "rainfall review", chat=True)
+    assert len(selected) <= 28
+    assert chunks[66] in selected
+    assert selected[0] == chunks[0] and selected[-1] == chunks[-1]
+    assert shortlist(chunks, "other review", chat=True) == shortlist(chunks, "other review")
