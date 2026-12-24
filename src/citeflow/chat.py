@@ -611,8 +611,10 @@ def _rank(index, pages, question, previous):
                 continue
         if "training" in terms and "tuning" not in terms and re.search("fine[ -]?tun", t, re.I):
             score -= 0.38
-        if "measure" in terms and re.search(
-            r"(?i)\b(?:as the|defined as|measured by|ratio of|calculate\b.+\bas)\b", t
+        if (
+            prompt.startswith("how ")
+            and "measure" in terms
+            and re.search(r"(?i)\b(?:defined as|measured by|ratio of|calculate\b.+\bas)\b", t)
         ):
             score += 0.22
         if "measure" in terms and re.search(
