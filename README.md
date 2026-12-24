@@ -55,6 +55,14 @@ The semantic encoder and generative reader use pretrained weights. The code impl
 
 ## Measured results
 
+### Ask about one paper
+
+**Use Ask to find evidence and check the page before citing it.** On a sample of 60 externally authored QASPER questions across 55 papers, the first pass gave complete supported answers on 3 of 56 answerable questions. After reviewing failures and making changes, the same set yielded 5 of 56. Many questions require lists, multiple passages or tables. The retest is a regression check.
+
+A separate audit used 112 project-written questions on 16 real PDFs. On the last four new PDFs, the first pass answered 14/20 factual questions and correctly declined 7/8 unsupported questions. [See the audit, per-question verdicts and reproduction steps](evaluation/reader/README.md).
+
+### Search and answer across the library
+
 The benchmark uses five JOSS papers, 31 passages and 20 labeled questions. Seven questions guided development. The held-out set contains ten answerable and three unanswerable questions. The answerable questions target papers held out from development labels. Both splits search the same collection.
 
 | Retriever | Recall@5 | MRR@5 | Median warm search |

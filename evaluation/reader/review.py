@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -15,9 +16,30 @@ def digest(row):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--external", action="store_true", help="Review the QASPER sample")
     parser.add_argument("--verify", type=Path, help="JSONL output from run.py")
     parser.add_argument("--stage", choices=("before", "first", "retest"), default="retest")
     args = parser.parse_args()
+    if args.external:
+        with (HERE / "external-reviews.jsonl").open() as stream:
+            data = {row["id"]: row for row in map(json.loads, stream)}
+        if len(data) != 60:
+            raise ValueError("Expected all 60 QASPER reviews.")
+        stages = {"before": "before", "first": "after", "retest": "retest"}
+        if args.verify:
+            with args.verify.open() as stream:
+                rows = list(map(json.loads, stream))
+            if len(rows) != len(data) or {r["id"] for r in rows} != data.keys():
+                raise ValueError("Expected exactly the selected QASPER questions.")
+            stage = stages[args.stage]
+            for row in rows:
+                if digest(row) != data[row["id"]][stage]["sha256"]:
+                    raise SystemExit(f"New answer for {row['id']}. Regrade before reporting.")
+            print("60 external responses match the selected reviews.")
+        for label, stage in stages.items():
+            counts = Counter(item[stage]["verdict"] for item in data.values())
+            print(label, dict(counts))
+        return
     cases = json.loads((HERE / "cases.json").read_text())
     expected = {
         f"{key}-{i}": (doc["split"], q["reference"] is not None)
