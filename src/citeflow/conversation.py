@@ -155,6 +155,49 @@ def _definition(term, sources):
     return None
 
 
+def _expansion(term, pages):
+    """An acronym question needs an explicit expansion, not a sentence about its use."""
+    subject = re.escape(term)
+    direct = re.compile(
+        rf"\b({subject})(?:, which)? (?:stands for|is short for|is an acronym for) "
+        r"([^.;:()]{3,120})(?=[.;:(,]|$)",
+        re.I,
+    )
+    parenthetical = re.compile(rf"\(({subject})\)", re.I)
+    for s in sentences(pages, include_appendix=True):
+        text = readable(s.text)
+        if m := direct.search(text):
+            name, expansion = m.groups()
+            expansion = expansion.split(",")[0].strip()
+        elif m := parenthetical.search(text):
+            name = m[1]
+            # Work back from the brackets and verify initials. Don't treat a
+            # parenthesized label, statistic or unrelated name as a definition.
+            before = text[: m.start()].rstrip()
+            words = list(re.finditer(r"[^\W_]+", before))
+            # Mixed-case abbreviations sometimes include more than one
+            # letter per word. Match each uppercase initial and its lowercase
+            # continuation against one complete word prefix, in order.
+            parts = re.findall(r"[A-Z][a-z]*|[0-9]", name)
+            if len(parts) < 2 or "".join(parts) != name:
+                continue
+            for word in reversed(words[-(len(parts) + 4) :]):
+                if word[0] in {"of", "and", "the", "for", "from", "in"}:
+                    continue
+                if not word[0].lower().startswith(parts[-1].lower()):
+                    break
+                parts.pop()
+                if not parts:
+                    break
+            if parts:
+                continue
+            expansion = before[word.start() :]
+        else:
+            continue
+        return [dict(line(s), text=f"{name} stands for {expansion}.", focus=expansion)]
+    return []
+
+
 def _match_definition(term, sources):
     """Prefer definitions in the introduction over references to the same name later."""
     subject = r"\b" + re.escape(term) + r"\b"
@@ -174,6 +217,12 @@ def _match_definition(term, sources):
 
 def direct_reply(pages, prompt, anchors):
     """Resolve explicit follow-ups and questions with strong structural evidence."""
+    acronym = re.fullmatch(
+        r"(?:what does (\w{2,18}) stand for|(?:what is )?(?:the )?full form of (\w{2,18}))",
+        prompt,
+    )
+    if acronym:
+        return _expansion(acronym[1] or acronym[2], pages)
     simpler = SIMPLER.fullmatch(prompt)
     selecting = re.match(r"^(?:which (?:one|of (?:these|them))|what about) ", prompt)
     definition = DEFINE.fullmatch(prompt)
@@ -299,9 +348,7 @@ def compose(lines, prompt):
             continue
         text = item["text"]
         focus = item.get("focus", "")
-        if focus and text == focus + ".":
-            text = f"The paper names {focus}."
-        elif focus and re.fullmatch(r"\d+(?:\.\d+)?%?", focus) and prompt.startswith("how many"):
+        if focus and re.fullmatch(r"\d+(?:\.\d+)?%?", focus) and prompt.startswith("how many"):
             amount = re.search(rf"\b{re.escape(focus)} (?:out )?of \d+ [\w-]+", text)
             if amount and not re.search(
                 r"(?i)\b(?:not|less|more|up to|about|at least)\b", text[: amount.start()]

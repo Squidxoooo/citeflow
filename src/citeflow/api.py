@@ -147,7 +147,9 @@ def create_app():
                     passages = shortlist(passages, query.question)
                 if encoder is None:
                     encoder = MiniLM()
-                return Index(passages, encoder)
+                # Ask uses BM25 windows as context and embeds only the shortlisted
+                # sentences. Avoid recomputing dense vectors for the whole upload.
+                return Index(passages, encoder, embed_passages=not isinstance(query, Chat))
             if query.document_id is not None:
                 ids = (query.document_id,)
             else:

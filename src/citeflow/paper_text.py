@@ -44,10 +44,11 @@ REFERENCES = re.compile(
     r"funding|declarations|conflicts? of interest|author contributions)\s*$"
 )
 BOUNDARY = re.compile(
-    r'(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Za-z“"(])|\n[ \t]*\n|•\s*|\n-\s*\n?'
-    r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)|(?<=[a-z][.!?])(?:[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\d{1,2})(?=\s+[A-Z])"
+    r'(?<!\b[A-Z]\.)(?<!i\.e\.)(?<!e\.g\.)(?<=[.!?])\s+(?=[A-Za-z“"(])|\n[ \t]*\n|•\s*|\n-\s*\n?'
+    r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)|(?<=[a-z)][.!?])(?:[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\d{1,2})(?=\s+[A-Z])"
     r"|(?:^|(?<=\n)|(?<=[.?!])\s+|(?<=[A-Z]{2})[ \t]+)\d{1,2}[.)]\s+(?=[A-Z])"
 )
+ROMAN_HEADING = re.compile(r"(?m)^[IVXL]+\. [A-Z][A-Z &-]{3,64}$")
 FOOTER = re.compile(r"(?im)^.{0,100}\(\d{4}\)\. [^\n]*Journal of Open Source Software")
 
 
@@ -173,6 +174,8 @@ def readable(text: str) -> str:
     text = re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z])", "", text)
     text = " ".join(text.split())
     text = CITATION.sub("", text)
+    # Repeated inline footnote numbers attached to a word at sentence end.
+    text = re.sub(r"(?<=[a-z]{4})\d{1,2}(?:,\d{1,2}){2,}(?=\.$)", "", text)
     text = re.sub(r"\s*\(https?://[^)]{1,240}\)", "", text)
     text = re.sub(r"(?<=[a-z])- (?=[A-Z]{2,}\b)", "", text)
     text = re.sub(r",\s*(?=[,.])", "", text)
@@ -240,7 +243,7 @@ def sentences(pages, *, include_appendix=False):
         masked = re.sub(r"\(https?://[^)]{1,240}\)", lambda m: "x" * len(m[0]), text)
         separators = sorted(
             (m.start(), m.end())
-            for pattern in (MARKER, BOUNDARY, NUMBERED)
+            for pattern in (MARKER, BOUNDARY, NUMBERED, ROMAN_HEADING)
             for m in pattern.finditer(masked, start, end)
         )
         for stop, resume in [*separators, (end, end)]:

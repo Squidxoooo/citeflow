@@ -41,7 +41,10 @@ function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
     <article>
       <h2>{turn.question}</h2>
       <div className="speaker">
-        <img src="/mark.svg" width={21} alt="" /> CiteFlow
+        <img src="/mark.svg" width={21} alt="" />
+        {turn.lines.some((line) => !line.glossary)
+          ? "CiteFlow · Suggested evidence"
+          : "CiteFlow"}
       </div>
       {turn.lines.length ? (
         turn.lines.map((line, j) => (
@@ -80,8 +83,8 @@ function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
         </p>
       ) : (
         <p>
-          I couldn’t verify that from the paper. Try asking about a specific
-          term, result or method.
+          I couldn’t find a clear answer in the text. Try naming the method or
+          dataset, or check the original page for tables and figures.
         </p>
       )}
       {turn.rewrite && (
@@ -453,6 +456,10 @@ export function Conversation({
       {error && <p role="alert">{error}</p>}
       {!turns.length && !pending && !error && (
         <div className="prompts">
+          <p className="device-note">
+            Ask works best with a specific term or measurement. Open the cited
+            page to check the answer, especially for comparisons and tables.
+          </p>
           {prompts.slice(0, 4).map((q) => (
             <button key={q} onClick={() => void ask(q)}>
               {q}

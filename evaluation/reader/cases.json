@@ -1,0 +1,880 @@
+{
+  "bert": {
+    "split": "dev",
+    "arxiv": "1810.04805",
+    "sha256": "5692a5514787a8c6727b4ff3b726a3385798bc68e12138d1d4af83947e2acf6e",
+    "questions": [
+      {
+        "question": "What does BERT stand for?",
+        "reference": "Bidirectional Encoder Representations from Transformers",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What percentage of WordPiece tokens are masked at random?",
+        "reference": "15%",
+        "pages": [
+          4
+        ]
+      },
+      {
+        "question": "Which datasets did the authors use for pre-training?",
+        "reference": "BooksCorpus and English Wikipedia",
+        "pages": [
+          5
+        ]
+      },
+      {
+        "question": "How many Cloud TPUs were used to train BERT Large?",
+        "reference": "16 Cloud TPUs, equivalent to 64 chips",
+        "pages": [
+          13
+        ]
+      },
+      {
+        "question": "How is BERT different from earlier language models?",
+        "reference": "Uses left and right context together in all layers",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How much electricity did BERT consume during pre-training?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What accuracy did BERT achieve on the French version of SQuAD?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "resnet": {
+    "split": "dev",
+    "arxiv": "1512.03385",
+    "sha256": "1e0651b6810ecba34a3dbc5b5b0209226f889004607c1f203540a48d64e5a93a",
+    "questions": [
+      {
+        "question": "How deep were the deepest residual nets evaluated on ImageNet?",
+        "reference": "152 layers",
+        "pages": [
+          1,
+          6,
+          7
+        ]
+      },
+      {
+        "question": "What was the ensemble's error rate on the ImageNet test set?",
+        "reference": "3.57%",
+        "pages": [
+          1,
+          6,
+          7
+        ]
+      },
+      {
+        "question": "What are shortcut connections?",
+        "reference": "Connections that skip one or more layers",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "What mini-batch size did they use for ImageNet training?",
+        "reference": "256",
+        "pages": [
+          4
+        ]
+      },
+      {
+        "question": "What problem does residual learning address?",
+        "reference": "Difficulty training deeper networks or degradation with added depth",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "How long did it take to train the 152-layer model on ImageNet?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What error rate did the residual network achieve on medical images?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "gw": {
+    "split": "dev",
+    "arxiv": "1602.03837",
+    "sha256": "e5e864c23d015b69be17e5b5d51b5b462d2829353a867513414b6728f54589c4",
+    "questions": [
+      {
+        "question": "When did LIGO detect GW150914?",
+        "reference": "14 September 2015",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "Which two observatories detected GW150914?",
+        "reference": "Hanford and Livingston",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "What frequency range did the signal sweep through?",
+        "reference": "35 to 250 Hz",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What was the matched-filter signal-to-noise ratio?",
+        "reference": "24",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What caused the gravitational waves?",
+        "reference": "Two black holes merging",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "What was the temperature of the final black hole?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How many planets were orbiting the two black holes?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "energy": {
+    "split": "dev",
+    "arxiv": "1906.02243",
+    "sha256": "0af70b6db33650b01829bd3a59c1f3659f45e301300ec711f264e48735e5e8b7",
+    "questions": [
+      {
+        "question": "How did the researchers measure GPU power consumption?",
+        "reference": "Repeatedly sampled NVIDIA System Management Interface and averaged measurements",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "What PUE coefficient was used for the energy estimates?",
+        "reference": "1.58",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "How long was the Transformer big model trained for?",
+        "reference": "3.5 days or 84 hours",
+        "pages": [
+          3,
+          4
+        ]
+      },
+      {
+        "question": "Why are carbon footprint estimates omitted for TPUs?",
+        "reference": "Power draw information was unavailable publicly",
+        "pages": [
+          4
+        ]
+      },
+      {
+        "question": "What should researchers report about retraining their models?",
+        "reference": "Time to retrain and sensitivity to hyperparameters",
+        "pages": [
+          2,
+          5
+        ]
+      },
+      {
+        "question": "How much cooling water did the data centers consume?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What were the carbon emissions for training GPT-4?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "squad": {
+    "split": "test",
+    "arxiv": "1606.05250",
+    "sha256": "5169f9424ad6078815b99f5aa83724f42fa6826cedfb8ae303a8091d15c8450c",
+    "questions": [
+      {
+        "question": "What does SQuAD stand for?",
+        "reference": "Stanford Question Answering Dataset",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "How many question-answer pairs does SQuAD contain?",
+        "reference": "107,785",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "Where did the authors get their reading passages?",
+        "reference": "Wikipedia articles",
+        "pages": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "question": "What F1 score did the logistic regression model achieve?",
+        "reference": "51.0%",
+        "pages": [
+          1,
+          8,
+          9
+        ]
+      },
+      {
+        "question": "What qualifications did crowdworkers need?",
+        "reference": "97% HIT acceptance, at least 1000 HITs, US or Canada",
+        "pages": [
+          4
+        ]
+      },
+      {
+        "question": "How many questions were translated into Spanish?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What F1 score did the BERT model achieve on SQuAD?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "adam": {
+    "split": "test",
+    "arxiv": "1412.6980",
+    "sha256": "eab9c73ae2ceda884b94830bda99312254bac4806f6c9f045cbab90721ecda31",
+    "questions": [
+      {
+        "question": "What is Adam designed to optimize?",
+        "reference": "Stochastic objective functions",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "Which variant of Adam uses the infinity norm?",
+        "reference": "AdaMax",
+        "pages": [
+          1,
+          9
+        ]
+      },
+      {
+        "question": "What quantities does Adam track with exponential moving averages?",
+        "reference": "Gradient and squared gradient",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "Why are the moment estimates biased toward zero at first?",
+        "reference": "They start at zero",
+        "pages": [
+          2,
+          3
+        ]
+      },
+      {
+        "question": "Is Adam suitable for sparse gradients?",
+        "reference": "Yes",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How much electricity did the Adam experiments use?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What accuracy did Adam achieve on speech recognition?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "planets": {
+    "split": "test",
+    "arxiv": "1703.01424",
+    "sha256": "8842493538686c2ff4b96b6e9c75742d9fcd3d7168e2ede863cc9b28daec1fb5",
+    "questions": [
+      {
+        "question": "How many planets were found around TRAPPIST-1?",
+        "reference": "At least seven",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "Which space telescope did the authors use to observe the star?",
+        "reference": "Spitzer Space Telescope",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "What kind of chain do the six inner planets form?",
+        "reference": "Near-resonant",
+        "pages": [
+          2,
+          3
+        ]
+      },
+      {
+        "question": "Why couldn't the authors constrain the orbital eccentricity of planet h?",
+        "reference": "They observed only one transit",
+        "pages": [
+          3
+        ]
+      },
+      {
+        "question": "Could the planets have liquid water on their surfaces?",
+        "reference": "Possible with suitable conditions, not established",
+        "pages": [
+          2,
+          4
+        ]
+      },
+      {
+        "question": "How many moons does planet h have?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What oxygen concentration was measured in the atmosphere of TRAPPIST-1e?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "geography": {
+    "split": "test",
+    "arxiv": "1302.3299",
+    "sha256": "2b05d94e08e2127df9a421feb5c3ec486907c52d93f46b60d88873ac57575783",
+    "questions": [
+      {
+        "question": "Which social network supplied the data for this study?",
+        "reference": "Twitter",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What year were the tweets collected?",
+        "reference": "2011",
+        "pages": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          7
+        ]
+      },
+      {
+        "question": "How many cities did the study measure?",
+        "reference": "373",
+        "pages": [
+          6,
+          8,
+          9
+        ]
+      },
+      {
+        "question": "Which city did the researchers identify as the happiest in the US?",
+        "reference": "Napa, California",
+        "pages": [
+          8
+        ]
+      },
+      {
+        "question": "What scale did workers use to rate the happiness of words?",
+        "reference": "1 (sad) to 9 (happy)",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "What was the median age of the Twitter users?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How did happiness in these cities change during the pandemic?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "yolo": {
+    "split": "final",
+    "arxiv": "1506.02640",
+    "sha256": "54bcd2dd05dc618849e8a94d8b88fe3eeb37f80e96e200600d38f1f733931678",
+    "questions": [
+      {
+        "question": "What does the neural network predict from a full image?",
+        "reference": "Bounding boxes and associated class probabilities",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "How fast is the base YOLO model?",
+        "reference": "45 frames per second",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How many convolutional layers are in the detection network?",
+        "reference": "24",
+        "pages": [
+          2,
+          3
+        ]
+      },
+      {
+        "question": "What batch size was used during training?",
+        "reference": "64",
+        "pages": [
+          4
+        ]
+      },
+      {
+        "question": "What kind of errors does YOLO make more often than other detectors?",
+        "reference": "Localization errors",
+        "pages": [
+          1,
+          6,
+          7
+        ]
+      },
+      {
+        "question": "What frame rate did YOLO reach on a smartphone?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How much electricity did training YOLO consume?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "network": {
+    "split": "final",
+    "arxiv": "cond-mat/0007214",
+    "sha256": "bf9db859d0dcc5a9dd3cddcc8c78c292e06bde61ac96944250d528b74a7b567e",
+    "questions": [
+      {
+        "question": "When are two scientists considered connected in this study?",
+        "reference": "When they coauthor a paper",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "Which database covers computer science?",
+        "reference": "NCSTRL",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "What years did the study cover?",
+        "reference": "1995 through 1999",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "How many authors did the average paper have?",
+        "reference": "About three",
+        "pages": [
+          3
+        ]
+      },
+      {
+        "question": "What does it mean that collaboration networks are small worlds?",
+        "reference": "Short paths of acquaintances connect pairs of scientists",
+        "pages": [
+          1,
+          5
+        ]
+      },
+      {
+        "question": "What was the median salary of the scientists?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How did collaboration change during the pandemic?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "word": {
+    "split": "final",
+    "arxiv": "1301.3781",
+    "sha256": "a44d7e22d2005752271c9cc1929c6462d4c8270916b063977992a883e3a54362",
+    "questions": [
+      {
+        "question": "What task was used to measure the quality of the word representations?",
+        "reference": "Word similarity",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How long did it take to learn vectors from 1.6 billion words?",
+        "reference": "Less than a day",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What does the Skip-gram model predict?",
+        "reference": "Surrounding words given a current word",
+        "pages": [
+          4,
+          5
+        ]
+      },
+      {
+        "question": "Which corpus did the authors use to train the word vectors?",
+        "reference": "Google News",
+        "pages": [
+          6
+        ]
+      },
+      {
+        "question": "How many semantic questions were in the test set?",
+        "reference": "8869",
+        "pages": [
+          6
+        ]
+      },
+      {
+        "question": "What accuracy did the models achieve on Arabic text?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How much did it cost to train the word vectors in dollars?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "m87": {
+    "split": "final",
+    "arxiv": "1906.11238",
+    "sha256": "be6604770bb0d0a6c2a81071518e89d5bc2f9b460f91390518804e0a1f454472",
+    "questions": [
+      {
+        "question": "What causes the dark shadow around the black hole?",
+        "reference": "Gravitational bending of light and capture of photons at the event horizon",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What wavelength did the Event Horizon Telescope observe at?",
+        "reference": "1.3 mm",
+        "pages": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "question": "What diameter did the team measure for the bright emission ring?",
+        "reference": "42 plus or minus 3 microarcseconds",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "When was M87 observed with the EHT?",
+        "reference": "April 5, 6, 10 and 11 in 2017",
+        "pages": [
+          3
+        ]
+      },
+      {
+        "question": "Which side of the ring was brighter?",
+        "reference": "South",
+        "pages": [
+          5
+        ]
+      },
+      {
+        "question": "How much did the telescope array cost to build?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How many planets were detected around the black hole?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "atari": {
+    "split": "release",
+    "arxiv": "1312.5602",
+    "sha256": "8db04120cace173151c77e0faa6f3eaa4207009da66b9417597dc70bfee56d9c",
+    "questions": [
+      {
+        "question": "What input does the neural network receive?",
+        "reference": "Raw pixels or preprocessed game frames",
+        "pages": [
+          1,
+          5
+        ]
+      },
+      {
+        "question": "How many Atari games did the authors test?",
+        "reference": "Seven",
+        "pages": [
+          1,
+          6
+        ]
+      },
+      {
+        "question": "How did the authors preprocess the raw frames?",
+        "reference": "Converted RGB to grayscale and downsampled to 110 by 84 before cropping",
+        "pages": [
+          5
+        ]
+      },
+      {
+        "question": "What minibatch size did the researchers use?",
+        "reference": "32",
+        "pages": [
+          6
+        ]
+      },
+      {
+        "question": "How many frames were used for training?",
+        "reference": "10 million training frames",
+        "pages": [
+          6
+        ]
+      },
+      {
+        "question": "What score did the agent achieve on Minecraft?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How much electricity did the experiments consume?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "style": {
+    "split": "release",
+    "arxiv": "1508.06576",
+    "sha256": "7320dce2d1699f6ba989b9d9da5f627f87db2dc9f364f6c40013f183267915f6",
+    "questions": [
+      {
+        "question": "Which two aspects of an image can the system separate and recombine?",
+        "reference": "Content and style",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "What does the style representation compute?",
+        "reference": "Correlations between features or filter responses",
+        "pages": [
+          2,
+          3,
+          9,
+          10
+        ]
+      },
+      {
+        "question": "Why did the authors use average pooling instead of max pooling?",
+        "reference": "Better gradient flow and slightly more appealing results",
+        "pages": [
+          9
+        ]
+      },
+      {
+        "question": "What image do the authors start from for content reconstruction?",
+        "reference": "A white noise image",
+        "pages": [
+          10
+        ]
+      },
+      {
+        "question": "Which matrix gives the feature correlations?",
+        "reference": "Gram matrix",
+        "pages": [
+          10
+        ]
+      },
+      {
+        "question": "How many artists participated in a user study?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What frame rate did the authors achieve for live video?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "kepler": {
+    "split": "release",
+    "arxiv": "1404.4368",
+    "sha256": "d12dde22e2b26c2cd55940a167b578dd1ea234a1633e71b268d62597cfd450f4",
+    "questions": [
+      {
+        "question": "What kind of star do the planets orbit?",
+        "reference": "An early M dwarf",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How many known planets are in the Kepler-186 system?",
+        "reference": "Five",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What is the orbital period of Kepler-186f?",
+        "reference": "130 days",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "Where do the simulations predict undetected planets?",
+        "reference": "Between planets e and f",
+        "pages": [
+          1,
+          8
+        ]
+      },
+      {
+        "question": "What type of climate model did the authors use to study habitability?",
+        "reference": "One-dimensional climate model",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How many moons were detected around Kepler-186f?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What oxygen concentration did the authors measure on Kepler-186f?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "labor": {
+    "split": "release",
+    "arxiv": "2303.10130",
+    "sha256": "af3edd4efc120c70f0e2e6dc7a4e314a41f1b9eb5a7e88bc25533db631f79632",
+    "questions": [
+      {
+        "question": "What labor market does this paper study?",
+        "reference": "United States",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "How did the authors classify exposure to LLMs?",
+        "reference": "Both human labels and GPT-4 classifications",
+        "pages": [
+          1,
+          2,
+          3,
+          6
+        ]
+      },
+      {
+        "question": "What percentage of workers might see at least half their tasks affected?",
+        "reference": "Approximately 19 percent",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What relationship did the study find between wages and exposure?",
+        "reference": "Higher wages generally associated with higher exposure",
+        "pages": [
+          1,
+          3
+        ]
+      },
+      {
+        "question": "Does exposure distinguish labor augmentation from labor displacement?",
+        "reference": "No, it measures potential impact without separating the two",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "How many workers actually lost their jobs because of GPT-4?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "What was the measured impact on wages in Brazil?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  }
+}

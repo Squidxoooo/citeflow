@@ -44,7 +44,9 @@ class Encoder(Protocol):
 
 
 class Index:
-    def __init__(self, passages: list[Passage], encoder: Encoder | None = None):
+    def __init__(
+        self, passages: list[Passage], encoder: Encoder | None = None, *, embed_passages=True
+    ):
         self.passages = sorted(passages, key=lambda p: p.chunk_id)
         self.encoder = encoder
         self.postings = defaultdict(list)
@@ -56,7 +58,7 @@ class Index:
                 self.postings[term].append((i, frequency))
         self.mean_length = sum(self.lengths) / max(1, len(passages)) or 1
         self.vectors = None
-        if encoder and passages:
+        if encoder and passages and embed_passages:
             vectors = self._embed([p.text for p in self.passages])
             self.vectors = faiss.IndexFlatIP(vectors.shape[1])
             self.vectors.add(vectors)
