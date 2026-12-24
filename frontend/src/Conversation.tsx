@@ -427,7 +427,8 @@ export function Conversation({
       input.current?.focus({ preventScroll: true });
   }
   const busy = !!pending || writing;
-  const simpler = turns.at(-1)?.simpler;
+  const lastTurn = turns.at(-1);
+  const simpler = lastTurn?.simpler;
   return (
     <div className="query chat">
       <div aria-live="polite">
@@ -511,8 +512,11 @@ export function Conversation({
             <Settings2 size={15} />
             {status || (enabled ? "Local AI on" : "Local AI")}
           </button>
-          {!busy && turns.at(-1)?.lines.length && !turns.at(-1)?.context ? (
-            <button type="button" onClick={() => void ask("Where does it say that?")}>
+          {!busy && lastTurn?.lines.length && lastTurn.context !== "source" ? (
+            <button
+              type="button"
+              onClick={() => void ask("Where does it say that?")}
+            >
               Show source text
             </button>
           ) : null}
