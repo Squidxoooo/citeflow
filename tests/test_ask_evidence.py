@@ -161,3 +161,10 @@ def test_duration_question_cannot_be_answered_with_distance():
 def test_keep_negated_distinction_intact():
     text = "The survey measures travel without distinguishing between commuting and shopping."
     assert "without" in ask("Does the survey distinguish commuting from shopping?", text)[0]["text"]
+
+
+def test_generic_list_and_size_mentions_are_insufficient():
+    assert not ask("Which classifiers did they use?", "We used several classifiers in the study.")
+    assert not ask("How big is the dataset?", "The dataset was too big to fit in memory.")
+    assert ask("Which classifiers did they use?", "We used two classifiers, SVM and KNN.")
+    assert ask("How big is the dataset?", "The dataset contains 2,500 recordings.")

@@ -316,6 +316,53 @@ def _terms(text):
     ]
 
 
+def _answer_shape(prompt):
+    """Require evidence of a quantity or names when the question calls for them."""
+    size = re.search(r"^(?:how (?:big|large)|what (?:was|is) the size)\b", prompt)
+    performance = re.search(
+        r"^(?:what (?:was|is) .*performance|how (?:well|much better) did .+ perform)\b",
+        prompt,
+    )
+    items = re.match(
+        r"^(?:which|what) (?:\w+ ){0,3}?"
+        r"(?:baselines|classifiers|corpora|datasets|models|metrics|modalities)\b",
+        prompt,
+    )
+    if not (size or performance or items):
+        return None
+
+    def matches(text):
+        if size:
+            # A performance percentage or a publication date is not a size.
+            return bool(
+                re.search(
+                    rf"{QUANTITY} +(?:[a-z-]+ +)?(?:samples?|observations?|items?|images?|"
+                    r"documents?|texts?|records?|recordings?|instances?|examples?|words?|tokens?|rows?|"
+                    r"posts?|sentences?|hours?|users?|participants?|questions?|[kmg]?b)\b"
+                    rf"|\b(?:size|length) (?:of|is|was) {QUANTITY}",
+                    text,
+                    re.I,
+                )
+            )
+        if performance:
+            return bool(NUMBER.search(text))
+        # A sentence promising a comparison or counting models does not name
+        # them. Look for specific identifiers, a list, or explicit examples.
+        labels = re.findall(r"\b(?:[A-Z][\w-]*[A-Z][\w-]*|[A-Z][a-z]+[-\d][\w-]*)\b", text)
+        identifiers = [w for w in labels if not re.fullmatch(r"[A-Z]+\d+", w)]
+        return bool(
+            identifiers
+            or re.search(
+                r"\b(?:including|such as|namely|called)\b|: .+[,/]|, .+, (?:and|or) "
+                r"|→|\\rightarrow|\b[a-z]{2}->[a-z]{2}\b",
+                text,
+                re.I,
+            )
+        )
+
+    return matches
+
+
 def _constraints(prompt, question):
     # Exact versions, datasets and population qualifiers cannot be interchanged.
     # An adjacent mention may supply scope (e.g. a dataset heading).
@@ -458,6 +505,7 @@ def _rank(index, pages, question, previous):
     )
     query = f"{topic} {previous}" if follow else topic
     names, accepts = _constraints(prompt, topic)
+    shape = _answer_shape(prompt)
     terms = _terms(prompt)
     # A method named in the title need not be repeated in every sentence.
     # Keep hard name checks for numbers, comparisons, and distinct versions.
@@ -492,6 +540,8 @@ def _rank(index, pages, question, previous):
         words = _terms(t)
         context = pages[s.page_number - 1]["text"][max(0, s.char_start - 650) : s.char_end].lower()
         if any(not name.search(context) and not name.search(t) for name in required_names):
+            continue
+        if shape and not shape(t):
             continue
         if not accepts(t, words, context) or not supports_question(topic, t):
             continue
@@ -561,6 +611,10 @@ def _rank(index, pages, question, previous):
                 continue
         if "training" in terms and "tuning" not in terms and re.search("fine[ -]?tun", t, re.I):
             score -= 0.38
+        if "measure" in terms and re.search(
+            r"(?i)\b(?:as the|defined as|measured by|ratio of|calculate\b.+\bas)\b", t
+        ):
+            score += 0.22
         if "measure" in terms and re.search(
             r"(?i)\b(?:sampl(?:e|ed|ing)|query|record(?:ed)?|measur(?:e|ed))\b", t
         ):
