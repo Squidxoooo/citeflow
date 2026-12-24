@@ -20,6 +20,7 @@ import {
   request,
 } from "./api";
 
+import { SideNotes } from "./Writing";
 import { Save, CopyText } from "./Saved";
 export type PaperProps = { paper: Paper; inspect: (v: View) => void };
 
@@ -43,33 +44,35 @@ export function CitedLine({
         line.text
       )}
       {"\u00a0"}
-      <button
-        className="page-link"
-        aria-label={"View source on page " + page_number}
-        title="Read the cited passage"
-        onClick={() =>
-          inspect({
+      <span className="source-actions">
+        <button
+          className="page-link"
+          aria-label={"View source on page " + page_number}
+          title="Read the cited passage"
+          onClick={() =>
+            inspect({
+              doc: paper.doc,
+              temporary: paper.temporary,
+              number: page_number,
+              start: char_start,
+              end: char_end,
+            })
+          }
+        >
+          p. {page_number}
+        </button>
+        <Save
+          compact
+          item={{
             doc: paper.doc,
-            temporary: paper.temporary,
-            number: page_number,
-            start: char_start,
-            end: char_end,
-          })
-        }
-      >
-        p. {page_number}
-      </button>
-      <Save
-        compact
-        item={{
-          doc: paper.doc,
-          page: page_number,
-          quote: line.source.text,
-          answer: line.text,
-          kind: line.glossary ? "Glossary" : question ? "Answer" : "Finding",
-          question,
-        }}
-      />
+            page: page_number,
+            quote: line.source.text,
+            answer: line.text,
+            kind: line.glossary ? "Glossary" : question ? "Answer" : "Finding",
+            question,
+          }}
+        />
+      </span>
     </>
   );
 }
@@ -80,7 +83,14 @@ export function Brief({ paper, inspect }: PaperProps) {
   const hasGuide = outline.length > 1;
   const [page, setPage] = useState("");
   const guideTop = useRef<HTMLButtonElement>(null);
-  const chapters = useRef<(HTMLElement | null)[]>([]);
+  const [expanded, expand] = useState(() => new Set([0]));
+  const [serif, setSerif] = useState(() => {
+    try {
+      return localStorage.getItem("citeflow-font") !== "sans";
+    } catch {
+      return true;
+    }
+  });
   const visible = detailed ? outline : sections;
   function jump(number: number) {
     inspect({ doc: paper.doc, temporary: paper.temporary, number });
@@ -111,12 +121,12 @@ export function Brief({ paper, inspect }: PaperProps) {
         s.heading +
         "\n" +
         s.lines
-          .map((l) => l.text + " (p. " + l.source.page_number + ")")
+          .map((l) => "• " + l.text + " (p. " + l.source.page_number + ")")
           .join("\n"),
     )
     .join("\n\n");
   return (
-    <div className="brief" data-size={size}>
+    <div className="brief" data-size={size} data-serif={serif}>
       <div className="narrative">
         {hasGuide && (
           <div className="summary-mode" role="group" aria-label="Summary depth">
@@ -132,64 +142,77 @@ export function Brief({ paper, inspect }: PaperProps) {
             </button>
           </div>
         )}
-        {hasGuide && (
-          <div className="guide-note">
-            {detailed
-              ? "Selected passages from the paper. Check the original page for figures, tables and exact wording before citing."
-              : "A quick read of the main findings. The detailed guide covers " +
-                outline.length +
-                " sections."}
+        {detailed && (
+          <div className="chapter-actions">
+            <span>Selected passages by section</span>
+            <button
+              onClick={() =>
+                expand(
+                  expanded.size === outline.length
+                    ? new Set()
+                    : new Set(outline.map((_, i) => i)),
+                )
+              }
+            >
+              {expanded.size === outline.length ? "Collapse all" : "Expand all"}
+            </button>
           </div>
         )}
-        {detailed && (
-          <select
-            className="chapter-picker"
-            aria-label="Jump to a section"
-            value=""
-            onChange={(e) => {
-              const section = chapters.current[Number(e.target.value)];
-              section?.focus({ preventScroll: true });
-              section?.scrollIntoView({ block: "start" });
-            }}
-          >
-            <option disabled value="">
-              Jump to a section
-            </option>
-            {outline.map((part, i) => (
-              <option key={i} value={i}>
-                {part.heading} · p. {part.page}
-              </option>
-            ))}
-          </select>
-        )}
-        {visible.map(({ heading, lines }, i) => (
-          <section
-            key={i}
-            ref={(el) => {
-              chapters.current[i] = el;
-            }}
-            tabIndex={detailed ? -1 : undefined}
-            className={detailed ? "long-guide" : i === 0 ? "intro-line" : ""}
-          >
-            <h2>
-              {heading}
-              {detailed && (
-                <button
-                  className="open-section"
-                  aria-label={"Open section on page " + outline[i].page}
-                  onClick={() => jump(outline[i].page)}
+        {visible.map(({ heading, lines }, i) => {
+          const lead =
+            !detailed && sections[i].kind === "purpose" && lines.length === 1;
+          return (
+            <section
+              key={(detailed ? "guide" : "brief") + i}
+              className={detailed ? "chapter" : lead ? "intro-line" : "points"}
+            >
+              <h2>
+                {detailed ? (
+                  <>
+                    <button
+                      className="chapter-title"
+                      aria-expanded={expanded.has(i)}
+                      aria-controls={"chapter-" + i}
+                      onClick={() => {
+                        const next = new Set(expanded);
+                        if (!next.delete(i)) next.add(i);
+                        expand(next);
+                      }}
+                    >
+                      <ChevronRight size={17} />
+                      {heading}
+                    </button>
+                    <button
+                      className="open-section"
+                      aria-label={"Open section on page " + outline[i].page}
+                      onClick={() => jump(outline[i].page)}
+                    >
+                      p. {outline[i].page} <ArrowUpRight size={14} />
+                    </button>
+                  </>
+                ) : (
+                  heading
+                )}
+              </h2>
+              {lead ? (
+                <p>
+                  <CitedLine line={lines[0]} paper={paper} inspect={inspect} />
+                </p>
+              ) : (
+                <ul
+                  id={detailed ? "chapter-" + i : undefined}
+                  hidden={detailed && !expanded.has(i)}
                 >
-                  p. {outline[i].page} <ArrowUpRight size={14} />
-                </button>
+                  {lines.map((line, j) => (
+                    <li key={j}>
+                      <CitedLine line={line} paper={paper} inspect={inspect} />
+                    </li>
+                  ))}
+                </ul>
               )}
-            </h2>
-            {lines.map((line, j) => (
-              <p key={j}>
-                <CitedLine line={line} paper={paper} inspect={inspect} />
-              </p>
-            ))}
-          </section>
-        ))}
+            </section>
+          );
+        })}
         {detailed && (
           <button
             className="guide-top"
@@ -252,6 +275,7 @@ export function Brief({ paper, inspect }: PaperProps) {
             <BookOpen size={16} />
             Read &amp; highlight
           </button>
+          <SideNotes doc={paper.doc} />
           <button
             aria-pressed={size === "large"}
             onClick={() => {
@@ -268,6 +292,25 @@ export function Brief({ paper, inspect }: PaperProps) {
               Aa
             </span>
             {size === "normal" ? "Larger text" : "Standard text"}
+          </button>
+          <button
+            onClick={() => {
+              setSerif(!serif);
+              try {
+                localStorage.setItem("citeflow-font", serif ? "sans" : "serif");
+              } catch {
+                /* Session only. */
+              }
+            }}
+          >
+            <span
+              className="font-control"
+              aria-hidden="true"
+              style={{ fontFamily: "var(--serif)" }}
+            >
+              Ag
+            </span>
+            {serif ? "Use sans serif" : "Use serif"}
           </button>
           <CopyText
             text={citation + "\n\n" + notes}

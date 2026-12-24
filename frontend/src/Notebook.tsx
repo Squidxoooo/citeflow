@@ -16,6 +16,7 @@ import {
   markdown,
   splitTags,
 } from "./notebook";
+import { Writing } from "./Writing";
 import { CopyText, useNotes } from "./Saved";
 
 function download(notes: Note[]) {
@@ -162,6 +163,7 @@ export function Notebook({
   close: () => void;
 }) {
   const { notes, warning } = useNotes();
+  const [writing, write] = useState(!notes.length);
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>();
   const [attach, setAttach] = useState<Note>();
@@ -205,7 +207,27 @@ export function Notebook({
             data.
           </p>
           {warning && <p role="alert">{warning}</p>}
-          {notes.length === 0 ? (
+          <div
+            className="summary-mode"
+            role="group"
+            aria-label="Notebook sections"
+          >
+            <button aria-pressed={writing} onClick={() => write(true)}>
+              My notes
+            </button>
+            <button aria-pressed={!writing} onClick={() => write(false)}>
+              Saved passages <span>{notes.length}</span>
+            </button>
+          </div>
+          {writing ? (
+            <>
+              <Writing />
+              <p className="byline export-help">
+                Use the .md file in an Obsidian vault or import it into Notion
+                as Markdown.
+              </p>
+            </>
+          ) : notes.length === 0 ? (
             <div className="empty-notes">
               <BookOpen size={28} />
               <h3>Keep evidence from your reading</h3>

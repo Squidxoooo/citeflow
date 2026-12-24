@@ -5,13 +5,14 @@ from bisect import bisect_right
 from collections import Counter, defaultdict
 from dataclasses import replace
 
-from citeflow.brief import source_line, units
-from citeflow.paper_text import APPENDIX, MARKER, NUMBERED, REFERENCES, STOP
+from citeflow.brief import reading_point, source_line, units
+from citeflow.paper_text import AIM, APPENDIX, MARKER, NUMBERED, REFERENCES, SCOPE, STOP
 from citeflow.retrieval import tokens
 
 MIN_PAGES = 12
 FRAGMENT = re.compile(
-    r"^(?:[A-Z][a-z]+ (?:The|Our) |This |These |Those |They |It |Here,|For example|"
+    r"^(?:[A-Z][a-z]+ (?:The|Our) |This (?!report |study |paper |work )|These "
+    r"|Those |They |It |Here,|For example|"
     r"In particular|As a result|"
     r"Of course|However,|The legend |Specifically, |Together, |Therefore, |For details|"
     r"In contrast|By comparison|Please |You |Your |I |"
@@ -35,6 +36,21 @@ def complete(text):
         and text.endswith(".")
         and 7 <= len(text.split()) <= 64
         and not FRAGMENT.search(text)
+        and not re.match(
+            r"(?i)^(?:only (?:includes?|shows?|counts?)|source[s]?:|notes?:|"
+            r"[a-z-]+(?: [a-z-]+){0,4}: |see also )",
+            text,
+        )
+        and not re.search(
+            r"\b[a-z]{3,}\d{1,3}\s+[a-z]|\b[a-z]{3,} (?:In the |Within the |As with |"
+            r"For the first |By contrast, )",
+            text,
+        )
+        and not re.match(
+            r"^(?:Our |The )?(?:privacy|retention) polic|^We continue to manage data|"
+            r"^(?:First|Second|Third),",
+            text,
+        )
         and not re.search(r"\b[a-z]+ (?:We |Our |The authors )", text)
         and not re.match(r"^(?:[A-Z][a-z]+ [a-z]+ ){2}[A-Z][a-z]+ ", text)
         and not re.search(r"\b(?:with|that|an?|to|the|e\.g|i\.e|vs)\.$", text)
@@ -45,6 +61,7 @@ def _structure(pages):
     """Keep real page numbers even when there is a long gap for the bibliography."""
     headings = {}
     numbered = {}
+    chapters = {}
     back_matter = None
     appendix = None
     for page in pages:
@@ -57,6 +74,25 @@ def _structure(pages):
                 "appendices",
             }:
                 appendix = (n, start.start())
+        # Books and reports often put the real chapter title above a
+        # repeated "Overview" subheading, sometimes over several lines.
+        if not back_matter:
+            for match in re.finditer(
+                r"(?im)^[ \t]*(?:chapter|part)\s+(?:[0-9]+|[ivx]+)\b[:. –—-]*", text
+            ):
+                lines = text[match.end() :].strip().splitlines()
+                title = []
+                for line in lines[:3]:
+                    if (
+                        not line.strip()
+                        or MARKER.fullmatch(line)
+                        or line.endswith((".", "?", "!"))
+                        or len(line) > 70
+                    ):
+                        break
+                    title.append(line.strip())
+                if title and len(" ".join(title)) <= 105:
+                    chapters[n, match.start()] = " ".join(title)
         for m in [*MARKER.finditer(text), *NUMBERED.finditer(text)]:
             pos = (n, m.start())
             if back_matter and pos >= back_matter:
@@ -67,7 +103,20 @@ def _structure(pages):
                 numbered[pos] = m["title"]
             elif m[1][0].isupper() and m[1].lower() not in {"abstract", "summary"}:
                 headings[pos] = m[1].capitalize() if m[1].isupper() else m[1]
-    return numbered if len(numbered) >= 3 else headings, back_matter, appendix
+    if len(chapters) >= 2:
+        for pos, title in headings.items():
+            if (pos < min(chapters) and title.lower() in {"introduction", "background"}) or (
+                pos > max(chapters) and re.match("conclu|limitations|discussion", title, re.I)
+            ):
+                chapters[pos] = title
+        headings = chapters
+    elif len(numbered) >= 3:
+        headings = numbered
+    repeated = Counter(t.lower() for t in headings.values())
+    for pos, t in headings.items():
+        if repeated[t.lower()] > 1:
+            headings[pos] = f"{t} · page {pos[0]}"
+    return headings, back_matter, appendix
 
 
 def _pick(items, title, count, used):
@@ -88,10 +137,26 @@ def _pick(items, title, count, used):
                 )
             )
             + 0.8 * bool(re.search(r"\d+%|\d+ of \d+", item.text))
-            + 1 / (1 + i)
+            + 1.6
+            * bool(
+                re.search(
+                    r"(?i)\b(?:versus|higher|lower|correlat\w*|more likely|than|increased|"
+                    r"fell|rose)\b",
+                    item.text,
+                )
+            )
+            + 1.6 / (1 + i)
             - 0.03 * abs(len(words) - 18)
             - 1.3 * bool(re.search(r"\b(?:this|these|those)\b", item.text))
         )
+        score -= 0.08 * max(0, len(item.text.split()) - 32)
+        if title.casefold() in {"introduction", "background", "motivation"}:
+            # Establish the question and setting before going into findings.
+            score = (
+                7 / (1 + i)
+                + 5 * bool(SCOPE.search(item.text) or AIM.search(item.text))
+                + (1 if i < 4 else 0)
+            )
         ranked.append((score, i))
     chosen = []
     for _, i in sorted(ranked, reverse=True):
@@ -134,12 +199,22 @@ def long_guide(pages):
         chapter = headings[starts[index]] if index >= 0 else ""
         if (
             u.section == "discussion"
-            and not re.search(r"(?i)conclusion|discussion|implication|interpretation", chapter)
+            and not re.search(r"(?i)conclu|discussion|implication|interpretation", chapter)
             and not re.search(r"(?i)\b(?:conclude|in conclusion)\b", u.text)
         ):
             u = replace(u, section="other", explicit=False)
         if re.search(
-            r"(?i)\b(?:we find|results? show|benchmarks? shows?|experiments? on|"
+            r"(?i)^(?:by (?:analy[sz]ing|measuring|comparing)|we (?:use|"
+            r"analy[sz]e[d]?|collect|sample|measure|compare|train|survey|classif[y]|"
+            r"estimate)\b|to (?:measure|estimate|account for|understand|assess) "
+            r".{1,100}, we )",
+            u.text,
+        ) and u.section not in {"limits", "discussion"}:
+            u = replace(u, section="method", explicit=False)
+        elif re.search(
+            r"(?i)\b(?:we find|more likely|less likely|correlates? with|compared with|versus|"
+            r"(?:(?:rose|grew|surged|fell|jumped|dropped) from)|(?:higher|lower) than|"
+            r"results? show|benchmarks? shows?|experiments? on|"
             r"outperforms?|achieves?|accuracy|performance gains|state[ -]of[ -]the[ -]art)\b",
             u.text,
         ) and u.section not in {"limits", "discussion"}:
@@ -160,8 +235,19 @@ def long_guide(pages):
     outline = []
     used = []
     for pos, items in sorted(groups.items()):
+        if headings[pos].casefold() in {"introduction", "background", "motivation"}:
+            opening = [u for u in items if u.source.page_number == items[0].source.page_number]
+            if len(opening) >= 2:
+                items = opening
         span = items[-1].source.page_number - pos[0]
-        lines = _pick(items, headings[pos], min(4, 2 + span // 5), used)
+        lines = _pick(
+            items,
+            headings[pos],
+            min(4, (3 if headings[pos].casefold() == "introduction" else 2) + span // 5),
+            used,
+        )
         if lines:
+            for line in lines:
+                line["text"] = reading_point(line["text"])
             outline.append({"heading": headings[pos], "page": pos[0], "lines": lines})
     return main, outline

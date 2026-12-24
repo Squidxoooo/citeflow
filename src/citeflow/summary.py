@@ -7,7 +7,7 @@ from dataclasses import asdict
 
 from citeflow.brief import PROMPTS, glossary, guide
 from citeflow.outline import MIN_PAGES, complete, long_guide
-from citeflow.paper_text import AIM, DEPENDENT, STOP, line, readable, sentences
+from citeflow.paper_text import AIM, DEPENDENT, SCOPE, STOP, line, readable, sentences
 from citeflow.retrieval import tokens
 
 INTRODUCTION = re.compile(
@@ -36,6 +36,8 @@ def _priority(text, position):
         score -= 0.25
     if re.search(r"(?i)\b(?:archived|cited as|github|for details|acknowledge)\b", text):
         score -= 0.35
+    if SCOPE.search(text):
+        score += 1.25
     if AIM.search(text):
         score += 0.75
     if DEPENDENT.search(text):
@@ -93,7 +95,17 @@ def summarize(report):
     selected = []
     priority = [_priority(t, i) for i, t in enumerate(display_texts)]
     if long:
+        title_terms = set(tokens(report.get("metadata", {}).get("title") or "")) - STOP
+        first = candidates[0].page_number if candidates else 1
         for i, sentence in enumerate(candidates):
+            # Let reports with cover sheets lead with the question on the
+            # first page of prose. A later example rarely describes the work.
+            priority[i] += 0.19 * min(3, len(title_terms.intersection(counts[i])))
+            priority[i] += (
+                0.85
+                if sentence.page_number == first
+                else (-0.75 if sentence.page_number > first + 2 else 0)
+            )
             if sentence.page_number == 1:
                 priority[i] += 0.8
                 if re.match(

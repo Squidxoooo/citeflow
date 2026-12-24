@@ -470,8 +470,15 @@ function App() {
               can simplify supported phrases, define terms or answer a question
               about just that selection. These actions send the selection to
               CiteFlow. Use the bookmark beside any finding to keep it with its
-              source. Your notebook lives in this browser and can be exported as
-              Markdown. Anyone using the same browser profile can read it.
+              source. Switch to Text view for a reflowed, selectable page.
+            </p>
+            <h3>Write alongside a paper</h3>
+            <p>
+              Choose Notes next to the summary or PDF. Insert a selection to
+              include its citation. Start a separate note under Notebook → My
+              notes. Writing saves automatically in this browser. Anyone with
+              access to the profile can read it. Download Markdown for a backup
+              or to continue in Obsidian or Notion.
             </p>
             <h3>Connect studies</h3>
             <p>
