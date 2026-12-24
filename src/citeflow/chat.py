@@ -8,7 +8,7 @@ import numpy as np
 
 from citeflow.answer import locate
 from citeflow.brief import CUES, reading_point
-from citeflow.paper_text import STOP, line, readable, sentences
+from citeflow.paper_text import AIM, SCOPE, STOP, line, readable, sentences
 from citeflow.retrieval import tokens
 from citeflow.summary import summarize
 
@@ -128,6 +128,77 @@ def targeted_answer(report, prompt):
     return [] if metric else None
 
 
+_DISCOVERY = re.compile(
+    r"^(?:this is|we report|the authors report|we present) the first (?:direct )?"
+    r"(?:detection|observation|measurement|evidence|demonstration|discovery)\b",
+    re.I,
+)
+_REPORTED = re.compile(
+    r"^(?:we (?:also )?(?:see|find|found|show|observed|demonstrate) that|"
+    r"(?:our|the) (?:experiments|results|observations|findings) (?:show|suggest|demonstrate)|"
+    r"(?:our|the) [\w -]{1,55} (?:achieves?|outperforms?|was observed with))\b",
+    re.I,
+)
+_BACKGROUND = re.compile(
+    r"^(?:\(?\d{4}\)|a study of |previous |prior |to achieve |analysis of .+ has been |"
+    r"[\w-]+ et al\.|[\w-]+ \(\d{4}\))|\b(?:prior studies|earlier research)\b",
+    re.I,
+)
+
+
+def _contributions(brief, pages):
+    """Anchor broad questions in the opening contribution and the authors' own results."""
+    lead = brief["overview"]
+    findings = next((s["lines"] for s in brief["sections"] if s["kind"] == "results"), [])
+    findings = [item for item in findings if not _BACKGROUND.search(item["text"])]
+    if not lead:
+        return [], findings
+    opening = []
+    for s in sentences(pages[:2]):
+        text = readable(s.text)
+        if 35 <= len(text) <= 340 and text.endswith("."):
+            opening.append((text, s))
+        if len(opening) >= 12:
+            break
+    # Centrality can bury the abstract when it contains a long dataset description.
+    # Also prefer a stated discovery over a detail like a detector's frequency.
+    if not (AIM.search(lead["text"]) or SCOPE.search(lead["text"])) or (
+        opening and lead["source"]["page_number"] > opening[0][1].page_number
+    ):
+        for text, s in opening:
+            if (
+                _DISCOVERY.search(text)
+                or re.search(
+                    r"^(?:we|the authors) (?:present|introduce|propose|report|investigate|"
+                    r"quantify|examine|measure|study|develop)\b|"
+                    r"^we .{1,85}by (?:quantifying|measuring)\b",
+                    text,
+                    re.I,
+                )
+            ) and not _BACKGROUND.search(text):
+                lead = line(s)
+                lead["text"] = re.sub(
+                    r"^We bring this issue to the attention of [^,]{1,60} by quantifying ",
+                    "The researchers measure ",
+                    text,
+                )
+                break
+    if not findings:
+        # Don't infer results from a heading or a mention of another study.
+        for s in sentences(pages):
+            text = readable(s.text)
+            if (
+                35 <= len(text) <= 320
+                and text.endswith(".")
+                and (_DISCOVERY.search(text) or _REPORTED.search(text))
+            ):
+                findings.append(line(s))
+                if len(findings) == 2:
+                    break
+    findings.sort(key=lambda item: not bool(_DISCOVERY.search(item["text"])))
+    return [lead], findings
+
+
 TEST_DESIGN = re.compile(
     r"how (?:did (?:the authors|the researchers|they) (?:test|evaluate|validate) "
     r"(?:it|this|(?:the|their) (?:idea|method|approach|model|hypothesis))|"
@@ -145,7 +216,10 @@ def _evaluation_design(pages):
         if not re.search(
             r"\b(?:we|the authors|the researchers) (?:also |further )?"
             r"(?:test(?:ed)?|evaluat(?:e|ed)|validat(?:e|ed)|compar(?:e|ed)|"
-            r"(?:conduct|run|perform|performed|conducted) [^.]{0,40}experiments?)\b",
+            r"(?:conduct|run|perform|performed|conducted) [^.]{0,40}experiments?|"
+            r"(?:(?:measure|estimate)d?|verify|verified|(?:obtain|record|train)(?:ed)?)"
+            r"\b.{0,150}"
+            r"\b(?:using|against|with|to test|test sets?|sample))\b",
             text,
             re.I,
         ):
@@ -180,8 +254,12 @@ def section_answer(report, prompt):
     if not target:
         return None
     brief = summarize(report)
+    if target == "results":
+        _, findings = _contributions(brief, report["pages"])
+        if findings:
+            return findings
     for section in brief["sections"]:
-        if section["kind"] == target:
+        if section["kind"] == target and target != "results":
             # A limitation of earlier work is not automatically a limitation of this paper.
             if target == "limits":
                 return [
@@ -198,7 +276,11 @@ def section_answer(report, prompt):
             return section["lines"]
     # A one-sentence result may already have been chosen as the lead.
     lead = brief["overview"]
-    if lead and re.search(CUES[target], lead["text"], re.I):
+    if (
+        lead
+        and not _BACKGROUND.search(lead["text"])
+        and re.search(CUES[target], lead["text"], re.I)
+    ):
         return [lead]
     # Short abstracts sometimes report a score in the present tense without
     # a Results heading. Use an explicit measured result from the same paper.
@@ -232,15 +314,13 @@ def overview_reply(report, question, previous):
         return [brief["overview"]]
     if follow:
         return brief["points"][1:]
-    if ("takeaway" in prompt or "remember" in prompt or "take away" in prompt) and not follow:
-        results = next((s["lines"] for s in brief["sections"] if s["kind"] == "results"), [])
-        return [brief["overview"], *(results or brief["points"])[:2]]
+    intro, findings = _contributions(brief, report["pages"])
+    details = [item for item in findings if item["source"] != intro[0]["source"]]
+    if "takeaway" in prompt or "remember" in prompt or "take away" in prompt:
+        return intro + (details or brief["points"])[:2]
     if "key " in prompt and brief["points"]:
         return brief["points"]
-    for section in brief["sections"]:
-        if section["kind"] == "results":
-            return [brief["overview"], section["lines"][0]]
-    return [brief["overview"], *brief["points"][:1]]
+    return intro + (details or brief["points"])[:1]
 
 
 def score_table(pages, question):

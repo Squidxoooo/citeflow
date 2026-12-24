@@ -337,3 +337,26 @@ def test_plain_explanation_retains_quantities_and_citation():
         == "The researchers used News (500 articles) and Books (200 novels) for training."
     )
     assert result[0]["source"] == evidence
+
+
+def test_ask_uses_opening_contribution_and_own_findings():
+    from citeflow.chat import _contributions
+    from citeflow.paper_text import line, sentences
+
+    first = "We introduce a collection of field recordings of birds for coastal research."
+    result = "Our results show that the population grew during the observation period."
+    intro = first + " " + result
+    pages = [
+        {"page_number": 1, "text": intro},
+        {"page_number": 2, "text": "To understand diversity, we analyze nearby coastal sites."},
+        {"page_number": 3, "text": "Previous studies reported a decrease in population."},
+    ]
+    records = [line(s) for s in sentences(pages)]
+    brief = {
+        "overview": records[2],
+        "sections": [{"kind": "results", "lines": [records[3]]}],
+    }
+    lead, found = _contributions(brief, pages)
+    assert lead[0]["source"]["text"] == first
+    assert found[0]["source"]["text"] == result
+    assert len(found) == 1
