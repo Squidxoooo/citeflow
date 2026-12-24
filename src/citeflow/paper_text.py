@@ -45,9 +45,10 @@ REFERENCES = re.compile(
 )
 BOUNDARY = re.compile(
     r'(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Za-z“"(])|\n[ \t]*\n|•\s*|\n-\s*\n?'
-    r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)|(?<=[a-z][.!?])(?:[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\d{1,2})(?=\s+[A-Z])"
+    r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)|(?<=[a-z)][.!?])(?:[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\d{1,2})(?=\s+[A-Z])"
     r"|(?:^|(?<=\n)|(?<=[.?!])\s+|(?<=[A-Z]{2})[ \t]+)\d{1,2}[.)]\s+(?=[A-Z])"
 )
+ROMAN_HEADING = re.compile(r"(?m)^[IVXL]+\. [A-Z][A-Z &-]{3,64}$")
 FOOTER = re.compile(r"(?im)^.{0,100}\(\d{4}\)\. [^\n]*Journal of Open Source Software")
 
 
@@ -240,7 +241,7 @@ def sentences(pages, *, include_appendix=False):
         masked = re.sub(r"\(https?://[^)]{1,240}\)", lambda m: "x" * len(m[0]), text)
         separators = sorted(
             (m.start(), m.end())
-            for pattern in (MARKER, BOUNDARY, NUMBERED)
+            for pattern in (MARKER, BOUNDARY, NUMBERED, ROMAN_HEADING)
             for m in pattern.finditer(masked, start, end)
         )
         for stop, resume in [*separators, (end, end)]:

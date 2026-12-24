@@ -1,0 +1,83 @@
+"""Regression examples use different names and numbers from the reader evaluation."""
+
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from citeflow.chat import _constraints, _terms, answer_document, normalize
+from citeflow.conversation import compose, direct_reply
+from citeflow.paper_text import sentences
+from citeflow.retrieval import Index
+
+
+def ask(question, text):
+    pages = [{"page_number": 1, "text": text}]
+    # Deliberately force a strong semantic match for every sentence.
+    encoder = SimpleNamespace(encode=lambda inputs: np.ones((len(inputs), 2)))
+    idx = Index([], encoder, embed_passages=False)
+    reader = SimpleNamespace(generate=lambda q, t: "CPU")
+    return compose(answer_document(idx, reader, pages, question), normalize(question))
+
+
+def test_only_report_explicit_expansions():
+    prompt = "what does arc stand for"
+    for text in [
+        "We introduced ARC, which stands for Adaptive Routing Control.",
+        "We use Adaptive Routing Control (ARC) for this problem.",
+    ]:
+        result = direct_reply([{"page_number": 2, "text": text}], prompt, [])
+        assert result[0]["text"] == "ARC stands for Adaptive Routing Control."
+        assert result[0]["source"]["text"] == text
+    for text in ("ARC is fast and powerful.", "We used a tracking method (ARC) for both trials."):
+        assert direct_reply([{"page_number": 2, "text": text}], prompt, []) == []
+
+
+@pytest.mark.parametrize(
+    "question, unrelated",
+    [
+        ("How long did training take?", "Training finished in second place by 6 points."),
+        ("How much water did the center consume?", "The center consumed 300 kWh of electricity."),
+        (
+            "What error rate did the model achieve on aerial images?",
+            "The model has a 4% error rate on underwater images.",
+        ),
+        ("How many sensors were installed?", "We installed our system on seven trains."),
+        ("When did the event occur?", "The event was observed with 32 instruments."),
+        ("What was the temperature of the star?", "The star has a mass of 20 solar masses."),
+        (
+            "What were the emissions for generating images with ACE-4?",
+            "The emissions for generating images with ACE-3 were 400 tons.",
+        ),
+    ],
+)
+def test_unsupported_quantity_or_scope(question, unrelated):
+    assert not ask(question, unrelated)
+
+
+def test_numeric_evidence_must_match_the_property_before_ranking():
+    text = "The simulation placed second by 50 points. The simulation took 2.5 hours on a CPU."
+    result = ask("How long did the simulation take?", text)
+    assert result[0]["text"] == "The simulation took 2.5 hours on a CPU."
+    assert result[0]["source"]["char_end"] == len(text)
+
+
+def test_keep_the_evidence_even_if_the_model_picks_an_unrelated_acronym():
+    text = "The researchers used a CPU to analyze traffic recordings."
+    assert "traffic recordings" in ask("What did the researchers analyze?", text)[0]["text"]
+
+
+def test_footnote_boundary_and_section_heading_preserve_citations():
+    text = "II. DATA\nA trial ran on sixteen devices (two racks).12 A second trial ran on four."
+    first, second = sentences([{"text": text, "page_number": 3}])
+    assert first.text == "A trial ran on sixteen devices (two racks)."
+    assert text[second.char_start : second.char_end] == second.text == "A second trial ran on four."
+
+
+def test_match_measurement_in_context():
+    _, check = _constraints(
+        "what was the error rate on outdoor images", "What was the error rate on outdoor images?"
+    )
+    answer = "We report an error rate of 3.2%."
+    assert check(answer, _terms(answer), "Results on outdoor images")
+    assert not check(answer, _terms(answer), "Results on indoor images")

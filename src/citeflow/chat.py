@@ -247,83 +247,229 @@ def supports_question(question, evidence):
     return True
 
 
+# Query constraints apply before ranking. Shared entity names can dominate
+# similarity, even when the sentence measures an entirely different property.
+QUANTITY = r"\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten)\b"
+NUMBER = re.compile(QUANTITY, re.I)
+TIME = re.compile(
+    QUANTITY + r"[ -]?(?:milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|ms)\b",
+    re.I,
+)
+MEASUREMENT = re.compile(
+    r"\b(?:how (?:many|much|long|deep|far|large|old|fast)|accuracy|percentage|"
+    r"score|ratio|coefficient|error rate|frequency range|temperature|latency|duration|"
+    r"electricity|power consumption|emissions|median|mean age)\b"
+)
+# Keep this vocabulary small. A term match is a ranking hint, never a factual answer.
+ALIASES = {
+    "corpus": "dataset",
+    "corpora": "dataset",
+    "datasets": "dataset",
+    "train": "training",
+    "trained": "training",
+    "retraining": "retrain",
+    "pretrained": "pretraining",
+    "deeper": "deep",
+    "depth": "deep",
+    "deepest": "deep",
+    "earlier": "previous",
+    "recent": "previous",
+    "detect": "detected",
+    "detection": "detected",
+    "observed": "detected",
+    "measured": "measure",
+    "sample": "measure",
+    "sampled": "measure",
+    "recorded": "measure",
+    "estimated": "estimate",
+    "estimates": "estimate",
+}
+FILLER = IGNORED | set(
+    "s an author authors researcher researchers they use used using get got give given "
+    "report reported according there during could would achieve achieved much many".split()
+)
+
+
+def _terms(text):
+    text = re.sub(r"(?<=\w)-[ \t]*\n\s*(?=[a-z])", "", text)
+    words = tokens(re.sub(r"(?i)\b(pre|re)[ -]train", r"\1train", text))
+    return [
+        ALIASES.get(w, w.removesuffix("s") if len(w) > 4 and not w.endswith("ss") else w)
+        for w in words
+        if w not in FILLER
+    ]
+
+
+def _constraints(prompt, question):
+    # Exact versions, datasets and population qualifiers cannot be interchanged.
+    # An adjacent mention may supply scope (e.g. a dataset heading).
+    names = set()
+    if not question.isupper():
+        for m in re.finditer(r"\b[A-Z]\w+(?:-\d+)?\b", question):
+            w = m[0]
+            if w.lower() not in FILLER and (m.start() or not w.istitle()):
+                names.add(w.lower())
+    duration = re.search(r"\bhow long\b|\b(?:duration|elapsed time|training time)\b", prompt)
+    date = re.search(r"^(?:when|what year|what date|in (?:which|what) year)\b", prompt)
+    numeric = MEASUREMENT.search(prompt) and not prompt.startswith(("why ", "how did ", "how do "))
+    count = re.search(
+        r"\bhow (?:many|much) ((?:\w+ ){0,3}?\w+)"
+        r"(?= (?:did|of|do|does|are|is|has|were|was|can|will|in|for|on|to)|$)",
+        prompt,
+    )
+    unit = _terms(count[1]) if count else []
+    # Preserve modifiers too. "Medical images" and "images" are different test sets.
+    scope = re.search(r" (?:on|among|during|in|for) ([\w ]+)$", prompt) if numeric else None
+    qualifiers = set(_terms(scope[1])) - {"training", "test", "set", "task"} if scope else set()
+    cause = re.match(r"what (?:caused|produced|generated|led to|gave rise to) ", prompt)
+    property_match = re.search(
+        r"\b(?:price|costs?|pricing|revenue|budget|temperature|latency|median|electricity|"
+        r"emissions|accuracy|error rate|frequency|ratio|percentage|coefficient|memory|"
+        r"water|energy consumption|power consumption)\b",
+        prompt,
+    )
+    measure = property_match[0] if property_match else ""
+    patterns = {
+        "percentage": r"%|percent",
+        "frequency": r"frequency|\bhz\b",
+        "electricity": r"electric|\bk?wh\b",
+        "accuracy": r"accura|correct",
+        "price": r"price|cost|[$€£₹]",
+        "cost": r"price|cost|[$€£₹]",
+        "error rate": r"error",
+        "ratio": r"ratio|\bper\b",
+    }
+    target = re.compile(patterns.get(measure, measure), re.I)
+
+    def accepts(text, words, context):
+        if qualifiers and not qualifiers.issubset(words):
+            if not qualifiers.issubset(set(words).union(_terms(context))):
+                return False
+        if cause and not re.search(
+            r"\b(?:caus\w+|from|generat\w+|produc\w+|due to|led to|origin\w+|result\w*)\b",
+            text,
+            re.I,
+        ):
+            return False
+        if numeric and not NUMBER.search(text):
+            return False
+        if measure == "error rate" and not re.search(
+            r"\b(?:\d+(?:\.\d+)?(?:\s?%| percent)|0\.\d+\b)", text
+        ):
+            return False
+        if duration and not TIME.search(text):
+            return False
+        if date and not re.search(
+            r"\b(?:19|20)\d{2}\b|\d+:\d+|\b(?:days?|years?) (?:after|before)", text
+        ):
+            return False
+        if (
+            unit
+            and unit[-1] not in words
+            and unit[-1] not in {"time", "money", "longer", "more", "less"}
+        ):
+            return False
+        return not measure or target.search(text)
+
+    return names, accepts
+
+
 def _rank(index, pages, question, previous):
     prompt = normalize(question)
     more = prompt in MORE
     if more and not previous:
         return []
     topic = previous if more else question
+    prompt = normalize(topic)
     follow = (
         previous
+        and not more
         and not OVERVIEW.fullmatch(normalize(previous))
         and re.search(r"\b(?:it|that|those|they|its|them|their|this)\b", prompt)
     )
-    # Be conservative about named identifiers that the document never mentions.
-    identifiers = re.findall(r"\b[A-Z]{2,}[0-9]*\b", topic)
-    if not topic.isupper() and any(
-        word.lower() not in IGNORED and word.lower() not in index.postings for word in identifiers
-    ):
-        return []
-    query = f"{topic} {previous}" if follow and not more else topic
-    hits = index.search(query, "hybrid", 6)
-    # Specific lists often sit outside the passages dominated by a repeated paper title.
+    query = f"{topic} {previous}" if follow else topic
+    names, accepts = _constraints(prompt, topic)
+    terms = _terms(prompt)
+    pairs = set(zip(terms, terms[1:]))
     listing = re.search(
         r"\b(?:sizes|variants|versions|types|kinds|categories|stages|steps)\b", prompt
     )
-    # Select complete sentences intersecting a top passage, even at a window boundary.
-    ranges = [h.passage for h in hits]
-    candidates = [
-        s
-        for s in sentences(pages, include_appendix=True)
-        if len(s.text) <= 600
-        and not s.text.isupper()
-        and (
-            listing
-            and listing[0] in s.text.lower()
-            and ":" in s.text
-            or any(
-                s.page_number == p.page_number
-                and s.char_start < p.char_end
-                and s.char_end > p.char_start
-                for p in ranges
-            )
-        )
-        and supports_question(topic, s.text)
-    ][:50]
-    if not candidates:
+    # Cheap full-paper scan recovers exact terms outside the highest ranked
+    # windows, including sentences split across windows. Only embed finalists.
+    windows = [h.passage for h in index.search(query, "bm25", 8)]
+    rows = []
+    counts = Counter()
+    for s in sentences(pages, include_appendix=True):
+        if len(s.text) > 600 or s.text.isupper():
+            continue
+        t = readable(s.text)
+        words = _terms(t)
+        context = pages[s.page_number - 1]["text"][max(0, s.char_start - 650) : s.char_end].lower()
+        if any(name not in context and name not in t.lower() for name in names):
+            continue
+        if not accepts(t, words, context) or not supports_question(topic, t):
+            continue
+        if len(re.findall(r"\d+\.\d+", t)) >= 6 or re.search(r"(?i)\bwe thank\b", t):
+            continue
+        counts.update(set(words))
+        rows.append((s, t, words))
+    if not rows:
         return []
-    texts = [readable(s.text) for s in candidates]
-    vectors = index.encoder.encode([topic, query, *texts])
+    weights = {w: 1 + math.log((len(rows) + 1) / (counts[w] + 1)) for w in terms}
+    total = sum(weights.values()) or 1
+    candidates = []
+    for s, t, words in rows:
+        shared = set(words) & weights.keys()
+        overlap = sum(weights[w] for w in sorted(shared)) / total
+        phrase = bool(pairs.intersection(zip(words, words[1:])))
+        local = any(
+            s.page_number == p.page_number
+            and s.char_start < p.char_end
+            and s.char_end > p.char_start
+            for p in windows
+        )
+        score = 0.65 * overlap + 0.17 * phrase + 0.08 * local
+        # Give credit for answering the requested relation. A comparison with
+        # a training corpus is not evidence that the corpus was actually used.
+        if "dataset" in terms and re.search(
+            r"(?i)\b(?:train(?:ed|ing)? on|we (?:used?|collect\w+)|(?:corpus|dataset) consists)\b",
+            t,
+        ):
+            score += 0.30
+        if "training" in terms and "tuning" not in terms and re.search("fine[ -]?tun", t, re.I):
+            score -= 0.38
+        if "measure" in terms and re.search(
+            r"(?i)\b(?:sampl(?:e|ed|ing)|query|record(?:ed)?|measur(?:e|ed))\b", t
+        ):
+            score += 0.22
+        if listing and listing[0] in t.lower() and ":" in t:
+            score += 0.7
+        if prompt.startswith("why ") and re.search(
+            r"(?i)\b(?:because|since|due to|lack|reason|therefore)\b", t
+        ):
+            score += 0.23
+        if not t[:1].isupper() or not t.endswith((".", "!", "?")):
+            score -= 0.14
+        if re.search(r"(?i)\b(?:see|shown in) (?:figure|table)|\bcontribut(?:ed|ions)", t):
+            score -= 0.25
+        candidates.append((score, s, t, overlap))
+    candidates.sort(key=lambda row: -row[0])
+    candidates = candidates[:24]
+    vectors = index.encoder.encode([topic, query] + [row[2] for row in candidates])
     vectors /= np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
     similarity = vectors[2:] @ vectors[0]
     contextual = vectors[2:] @ vectors[1]
-    # A repeated paper title can drown out rare, informative words. Give more
-    # weight to terms that occur in fewer candidate sentences and to adjacent pairs.
-    terms = [word for word in tokens(topic) if word not in IGNORED]
-    words = [[w for w in tokens(t) if w not in IGNORED] for t in texts]
-    frequency = Counter(word for row in words for word in set(row))
-    weights = {w: math.log((1 + len(texts)) / frequency[w]) for w in terms if frequency[w]}
-    pairs = set(zip(terms, terms[1:]))
     ranked = []
-    for i, row in enumerate(words):
-        shared = weights.keys() & set(row)
-        overlap = sum(weights[w] for w in sorted(shared)) / (sum(weights.values()) or 1)
-        phrase = bool(pairs.intersection(zip(row, row[1:])))
+    for i, (score, s, t, overlap) in enumerate(candidates):
         meaning = 0.8 * similarity[i] + 0.2 * contextual[i]
-        score = meaning + 0.65 * overlap + 0.2 * phrase
-        if listing and listing[0] in row and ":" in texts[i]:
-            score += 0.7
-        if not texts[i][:1].isupper() or not texts[i].endswith((".", "!", "?")):
-            score -= 0.15
-        if re.search(
-            r"(?i)\b(?:see|shown in) (?:figure|table)|\bcontribut(?:ed|ions)|\bwe thank", texts[i]
-        ):
-            score -= 0.45
-        # Preserve semantic matches with no shared words. A rare exact phrase can
-        # also distinguish evidence whose subject was named in the previous sentence.
-        if (similarity[i] >= 0.29 and score >= 0.37) or (phrase and overlap >= 0.5):
-            ranked.append((score, candidates[i]))
-    ranked.sort(key=lambda pair: -pair[0])
+        if meaning < 0.27 and overlap < 0.7:
+            continue
+        # Allow semantic paraphrases in small passages without forcing literal overlap.
+        if not overlap and not follow and meaning < (0.33 if len(rows) <= 6 else 0.5):
+            continue
+        if meaning + score >= 0.47 or meaning >= 0.60 or (len(rows) <= 6 and meaning >= 0.33):
+            ranked.append((meaning + score, s))
+    ranked.sort(key=lambda row: -row[0])
     return [s for _, s in ranked[1 if more else 0 :]]
 
 
@@ -360,10 +506,6 @@ def answer_document(index, reader, pages, question, previous=""):
                 r"\b(?:unlike|compared|than|different|whereas|contrast|versus|vs)\b", c.text, re.I
             )
         ]
-    if re.search(r"\bhow (?:much|many)\b", prompt):
-        candidates = [
-            c for c in candidates if re.search(r"\d|\b(?:one|two|three|four|five)\b", c.text, re.I)
-        ]
     years = set(re.findall(r"\b(?:19|20)\d{2}\b", prompt))
     if years:
         candidates = [c for c in candidates if years.issubset(tokens(c.text))]
@@ -371,10 +513,14 @@ def answer_document(index, reader, pages, question, previous=""):
         return []
     result = line(candidates[0])
     text = result["text"]
+    # Some PDF layouts leave a dangling cross-reference or a citation year.
+    # Clean the display only. The exact original range remains available.
+    text = re.sub(r" shown in Fig\.$", ".", text)
+    text = re.sub(r"^\((?:19|20)\d{2}\) report(?:ed)? that ", "", text)
+    result["text"] = text
     # A topic match alone does not establish a number, attribution or price.
     for intent, evidence in (
         (r"\bpass rate\b", r"pass|success rate"),
-        (r"how (?:many|much)|what year|when (?:did|was)", r"\d|\b(?:one|two|three|four|five)\b"),
         (r"\b(?:price|costs?|pricing|revenue|budget)\b", r"[$€£₹]|price|cost|revenue|budget"),
         (r"\b(?:invented|created|wrote|authored|founded)\b", r"invent|creat|wrote|author|found"),
     ):
@@ -390,12 +536,6 @@ def answer_document(index, reader, pages, question, previous=""):
         and set(tokens(prediction)) - set(tokens(question)) - IGNORED
     ):
         phrase = match.group()
-        # Put short supported identifiers first. Never promote a negated or hedged match.
-        if (
-            re.fullmatch(r"[A-Z][A-Z0-9-]{1,24}", phrase)
-            and prompt.startswith(("which ", "what "))
-            and not re.search(r"\b(?:no|not|never|without|might|may|could|unlike)\b", text, re.I)
-        ):
-            result["text"] = phrase + "."
+        # A phrase occurring verbatim may still be the wrong subject. Keep its context.
         result["focus"] = phrase
     return [result]
