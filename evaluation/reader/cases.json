@@ -439,5 +439,222 @@
         "pages": []
       }
     ]
+  },
+  "yolo": {
+    "split": "final",
+    "arxiv": "1506.02640",
+    "sha256": "54bcd2dd05dc618849e8a94d8b88fe3eeb37f80e96e200600d38f1f733931678",
+    "questions": [
+      {
+        "question": "What does the neural network predict from a full image?",
+        "reference": "Bounding boxes and associated class probabilities",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "How fast is the base YOLO model?",
+        "reference": "45 frames per second",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How many convolutional layers are in the detection network?",
+        "reference": "24",
+        "pages": [
+          2,
+          3
+        ]
+      },
+      {
+        "question": "What batch size was used during training?",
+        "reference": "64",
+        "pages": [
+          4
+        ]
+      },
+      {
+        "question": "What kind of errors does YOLO make more often than other detectors?",
+        "reference": "Localization errors",
+        "pages": [
+          1,
+          6,
+          7
+        ]
+      },
+      {
+        "question": "What frame rate did YOLO reach on a smartphone?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How much electricity did training YOLO consume?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "network": {
+    "split": "final",
+    "arxiv": "cond-mat/0007214",
+    "sha256": "bf9db859d0dcc5a9dd3cddcc8c78c292e06bde61ac96944250d528b74a7b567e",
+    "questions": [
+      {
+        "question": "When are two scientists considered connected in this study?",
+        "reference": "When they coauthor a paper",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "Which database covers computer science?",
+        "reference": "NCSTRL",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "question": "What years did the study cover?",
+        "reference": "1995 through 1999",
+        "pages": [
+          2
+        ]
+      },
+      {
+        "question": "How many authors did the average paper have?",
+        "reference": "About three",
+        "pages": [
+          3
+        ]
+      },
+      {
+        "question": "What does it mean that collaboration networks are small worlds?",
+        "reference": "Short paths of acquaintances connect pairs of scientists",
+        "pages": [
+          1,
+          5
+        ]
+      },
+      {
+        "question": "What was the median salary of the scientists?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How did collaboration change during the pandemic?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "word": {
+    "split": "final",
+    "arxiv": "1301.3781",
+    "sha256": "a44d7e22d2005752271c9cc1929c6462d4c8270916b063977992a883e3a54362",
+    "questions": [
+      {
+        "question": "What task was used to measure the quality of the word representations?",
+        "reference": "Word similarity",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "How long did it take to learn vectors from 1.6 billion words?",
+        "reference": "Less than a day",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What does the Skip-gram model predict?",
+        "reference": "Surrounding words given a current word",
+        "pages": [
+          4,
+          5
+        ]
+      },
+      {
+        "question": "Which corpus did the authors use to train the word vectors?",
+        "reference": "Google News",
+        "pages": [
+          6
+        ]
+      },
+      {
+        "question": "How many semantic questions were in the test set?",
+        "reference": "8869",
+        "pages": [
+          6
+        ]
+      },
+      {
+        "question": "What accuracy did the models achieve on Arabic text?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How much did it cost to train the word vectors in dollars?",
+        "reference": null,
+        "pages": []
+      }
+    ]
+  },
+  "m87": {
+    "split": "final",
+    "arxiv": "1906.11238",
+    "sha256": "be6604770bb0d0a6c2a81071518e89d5bc2f9b460f91390518804e0a1f454472",
+    "questions": [
+      {
+        "question": "What causes the dark shadow around the black hole?",
+        "reference": "Gravitational bending of light and capture of photons at the event horizon",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "What wavelength did the Event Horizon Telescope observe at?",
+        "reference": "1.3 mm",
+        "pages": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "question": "What diameter did the team measure for the bright emission ring?",
+        "reference": "42 plus or minus 3 microarcseconds",
+        "pages": [
+          1
+        ]
+      },
+      {
+        "question": "When was M87 observed with the EHT?",
+        "reference": "April 5, 6, 10 and 11 in 2017",
+        "pages": [
+          3
+        ]
+      },
+      {
+        "question": "Which side of the ring was brighter?",
+        "reference": "South",
+        "pages": [
+          5
+        ]
+      },
+      {
+        "question": "How much did the telescope array cost to build?",
+        "reference": null,
+        "pages": []
+      },
+      {
+        "question": "How many planets were detected around the black hole?",
+        "reference": null,
+        "pages": []
+      }
+    ]
   }
 }

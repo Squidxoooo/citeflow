@@ -45,7 +45,7 @@ def ask(client, name, pages, question):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("split", choices=["dev", "test"])
+    parser.add_argument("split", choices=["dev", "test", "final"])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--only", nargs="+")
     args = parser.parse_args()
