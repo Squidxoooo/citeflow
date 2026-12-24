@@ -225,7 +225,14 @@ def supports_question(question, evidence):
         )
         # A partial hit on the tool name must not validate an unseen use case.
         if len(terms) >= 2 and len(terms & words) < max(2, math.ceil(len(terms) * 0.6)):
-            return False
+            # A negative distinction can be phrased as "without distinguishing".
+            # Preserve the full sentence, including that negation.
+            if "distinguish" not in terms or "distinguishing" not in words:
+                return False
+            if not all(
+                w in words or any(t.startswith(w[:6]) for t in words) for w in terms if len(w) >= 6
+            ):
+                return False
     if re.search(r"\b(?:faster|slower|speed|runtime|latency|speedup)\b", prompt):
         if not re.search(
             r"\b(?:fast\w*|slow\w*|speed\w*|runtime|latency|seconds?|time)\b", evidence, re.I
@@ -287,6 +294,11 @@ ALIASES = {
     "optimizing": "optimize",
     "estimated": "estimate",
     "estimates": "estimate",
+    "orbiting": "orbit",
+    "classifications": "classify",
+    "classification": "classify",
+    "classified": "classify",
+    "annotations": "classify",
 }
 FILLER = IGNORED | set(
     "s an author authors researcher researchers they use used using get got give given "
@@ -315,6 +327,9 @@ def _constraints(prompt, question):
                 names.add(w.lower())
     duration = re.search(r"\bhow long\b|\b(?:duration|elapsed time|training time)\b", prompt)
     condition = re.match(r"when (?:is|are|can|should|does|do)\b", prompt)
+    duration = duration or re.match(
+        r"(?:what|how long) (?:is|was) (?:the )?(?:\w+ )?period of ", prompt
+    )
     date = not condition and re.search(
         r"^(?:when|what years?|what date|in (?:which|what) years?)\b", prompt
     )
@@ -329,6 +344,10 @@ def _constraints(prompt, question):
         r"(?= (?:did|of|do|does|are|is|has|were|was|can|will|in|for|on|to)|$)",
         prompt,
     )
+    # "How many records survived the filter?" has no auxiliary verb.
+    # Use the plural subject in that construction, not an unrelated number.
+    if not count or re.search(r"\w+s (?:\w+ly )?\w+ed\b", count[1]):
+        count = re.search(r"\bhow many ((?:\w+ ){0,2}?\w{2,}s)\b", prompt)
     unit = _terms(count[1]) if count else []
     # Require a number tied to the count noun. A numbered reference elsewhere
     # in the paragraph is not evidence of the requested quantity.
@@ -347,6 +366,12 @@ def _constraints(prompt, question):
         else re.search(r" during ([\w ]+)$", prompt)
     )
     qualifiers = set(_terms(scope[1])) - {"training", "test", "set", "task"} if scope else set()
+    relation = re.search(r"\bbetween (.+?) and (.+)$", prompt)
+    related = []
+    if relation:
+        related = [set(_terms(part)) for part in relation.groups()]
+    if subject := re.search(r"\bclassify (\w+)", prompt):
+        related.append(set(_terms(subject[1])))
     property_head = re.match(
         r"what (?:is |was |were )?(?:the )?(\w+(?: \w+)?) "
         r"(?:concentration|content|level|amount|density|temperature|rate|emissions)\b",
@@ -378,6 +403,8 @@ def _constraints(prompt, question):
         if qualifiers and not qualifiers.issubset(words):
             if not qualifiers.issubset(set(words).union(_terms(context))):
                 return False
+        if any(group and group.isdisjoint(words) for group in related):
+            return False
         if cause and not re.search(
             r"\b(?:caus\w+|from|generat\w+|produc\w+|due to|led to|origin\w+|result\w*)\b",
             text,
@@ -494,6 +521,15 @@ def _rank(index, pages, question, previous):
         score = 0.65 * overlap + 0.17 * phrase + 0.08 * local
         # Give credit for answering the requested relation. A comparison with
         # a training corpus is not evidence that the corpus was actually used.
+        if "classify" in terms and "classify" in words:
+            score += 0.32
+        if "period" in terms and re.search(r"\bperiod of " + QUANTITY, t, re.I):
+            score += 0.32
+        if re.match(r"what (?:kind|type) of ", prompt):
+            if re.search(r"\b(?:consists? of|is an?|are an?|using an?|known as)\b", t, re.I):
+                score += 0.28
+            if re.search(r"(?i)\b(?:prior|previous|earlier) (?:work|studies|research)\b", t):
+                score -= 0.32
         if "published" in terms:
             if "published" not in words:
                 continue
@@ -520,6 +556,9 @@ def _rank(index, pages, question, previous):
             # A statement about unnamed datasets does not identify one.
             if re.search(r"(?i)\b(?:various|several|multiple|different) (?:corpora|datasets)\b", t):
                 score -= 0.35
+        if "start" in terms and "from" in prompt.split():
+            if not re.search(r"(?i)\b(?:start\w*|begin\w*|initial\w*|(?:from|on) an?)\b", t):
+                continue
         if "training" in terms and "tuning" not in terms and re.search("fine[ -]?tun", t, re.I):
             score -= 0.38
         if "measure" in terms and re.search(

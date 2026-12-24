@@ -140,3 +140,24 @@ def test_types_are_not_observation_counts():
     text = "The survey included four types of acoustic recordings."
     assert not ask("How many acoustic recordings were included?", text)
     assert ask("How many types of acoustic recordings were included?", text)
+
+
+def test_counts_with_no_auxiliary_verb():
+    text = "The survey reached 800 students in 2020."
+    assert not ask("How many graduates actually found jobs after the survey?", text)
+    assert ask("How many students participated?", "In all, 800 students participated.")
+
+
+def test_relation_requires_both_subjects():
+    q = "What relationship was found between rainfall and yield?"
+    assert not ask(q, "The relationship between sunlight and yield was weak.")
+    assert ask(q, "There was a positive relationship between rainfall and yield.")
+
+
+def test_duration_question_cannot_be_answered_with_distance():
+    assert not ask("What is the orbital period of Y-15?", "Y-15 traveled 10 million miles.")
+
+
+def test_keep_negated_distinction_intact():
+    text = "The survey measures travel without distinguishing between commuting and shopping."
+    assert "without" in ask("Does the survey distinguish commuting from shopping?", text)[0]["text"]
