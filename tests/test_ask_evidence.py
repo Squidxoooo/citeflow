@@ -81,3 +81,44 @@ def test_match_measurement_in_context():
     answer = "We report an error rate of 3.2%."
     assert check(answer, _terms(answer), "Results on outdoor images")
     assert not check(answer, _terms(answer), "Results on indoor images")
+
+
+def test_compound_initials_must_match_the_word_prefixes():
+    question = "what does afima stand for"
+    for noun in ("Field", "Remote"):
+        text = f"We use Adaptive {noun} Mapping (AFiMa) in our tests."
+        result = direct_reply([{"page_number": 1, "text": text}], question, [])
+        if noun == "Field":
+            assert result[0]["text"] == "AFiMa stands for Adaptive Field Mapping."
+        else:
+            assert result == []
+
+
+@pytest.mark.parametrize(
+    "question,text",
+    [
+        ("How many rings does the planet have?", "The planet has visible rings and 4 moons."),
+        ("How did road traffic change during the flood?", "Road traffic increased on weekdays."),
+        ("What was the accuracy of ACE-4?", "The accuracy of ACE-40 was 93%."),
+        ("What was the lead concentration?", "The measured salt concentration was 2%."),
+    ],
+)
+def test_unsupported_specifics(question, text):
+    assert not ask(question, text)
+
+
+def test_preserve_explanation_after_abbreviation():
+    text = "The first reading was biased, i.e. it consistently overstated the value."
+    assert next(sentences([{"text": text, "page_number": 1}])).text == text
+
+
+def test_rate_as_a_verb_is_not_a_measurement_qualifier():
+    text = "Participants gave each painting a score from one to five."
+    _, check = _constraints("what scale did workers use to rate each painting", "")
+    assert check(text, _terms(text), "")
+
+
+def test_pdf_can_join_two_parts_of_a_name():
+    text = "In this experiment ArcMax ran for 34 hours."
+    assert ask("How long did Arc Max run?", text)
+    assert not ask("How long did Arc Pro run?", text)

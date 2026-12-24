@@ -175,16 +175,21 @@ def _expansion(term, pages):
             # parenthesized label, statistic or unrelated name as a definition.
             before = text[: m.start()].rstrip()
             words = list(re.finditer(r"[^\W_]+", before))
-            initials = ""
-            for word in reversed(words[-(len(term) + 4) :]):
+            # Mixed-case abbreviations sometimes include more than one
+            # letter per word. Match each uppercase initial and its lowercase
+            # continuation against one complete word prefix, in order.
+            parts = re.findall(r"[A-Z][a-z]*|[0-9]", name)
+            if len(parts) < 2 or "".join(parts) != name:
+                continue
+            for word in reversed(words[-(len(parts) + 4) :]):
                 if word[0] in {"of", "and", "the", "for", "from", "in"}:
                     continue
-                initials = word[0][0].lower() + initials
-                if not term.endswith(initials):
+                if not word[0].lower().startswith(parts[-1].lower()):
                     break
-                if initials == term:
+                parts.pop()
+                if not parts:
                     break
-            if initials != term:
+            if parts:
                 continue
             expansion = before[word.start() :]
         else:

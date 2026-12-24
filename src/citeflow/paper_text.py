@@ -44,7 +44,7 @@ REFERENCES = re.compile(
     r"funding|declarations|conflicts? of interest|author contributions)\s*$"
 )
 BOUNDARY = re.compile(
-    r'(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Za-z“"(])|\n[ \t]*\n|•\s*|\n-\s*\n?'
+    r'(?<!\b[A-Z]\.)(?<!i\.e\.)(?<!e\.g\.)(?<=[.!?])\s+(?=[A-Za-z“"(])|\n[ \t]*\n|•\s*|\n-\s*\n?'
     r"|(?<=[a-z]\.)(?=[A-Z][a-z]+\b)|(?<=[a-z)][.!?])(?:[¹²³⁴⁵⁶⁷⁸⁹⁰]+|\d{1,2})(?=\s+[A-Z])"
     r"|(?:^|(?<=\n)|(?<=[.?!])\s+|(?<=[A-Z]{2})[ \t]+)\d{1,2}[.)]\s+(?=[A-Z])"
 )
@@ -174,6 +174,8 @@ def readable(text: str) -> str:
     text = re.sub(r"(?<=\w)-\s*\n\s*(?=[a-z])", "", text)
     text = " ".join(text.split())
     text = CITATION.sub("", text)
+    # Repeated inline footnote numbers attached to a word at sentence end.
+    text = re.sub(r"(?<=[a-z]{4})\d{1,2}(?:,\d{1,2}){2,}(?=\.$)", "", text)
     text = re.sub(r"\s*\(https?://[^)]{1,240}\)", "", text)
     text = re.sub(r"(?<=[a-z])- (?=[A-Z]{2,}\b)", "", text)
     text = re.sub(r",\s*(?=[,.])", "", text)

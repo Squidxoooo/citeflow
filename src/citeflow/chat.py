@@ -280,7 +280,10 @@ ALIASES = {
     "measured": "measure",
     "sample": "measure",
     "sampled": "measure",
+    "gathered": "collected",
     "recorded": "measure",
+    "optimization": "optimize",
+    "optimizing": "optimize",
     "estimated": "estimate",
     "estimates": "estimate",
 }
@@ -305,7 +308,7 @@ def _constraints(prompt, question):
     # An adjacent mention may supply scope (e.g. a dataset heading).
     names = set()
     if not question.isupper():
-        for m in re.finditer(r"\b[A-Z]\w+(?:-\d+)?\b", question):
+        for m in re.finditer(r"\b[A-Z]\w+(?:-\d+\w*)?\b", question):
             w = m[0]
             if w.lower() not in FILLER and (m.start() or not w.istitle()):
                 names.add(w.lower())
@@ -318,9 +321,30 @@ def _constraints(prompt, question):
         prompt,
     )
     unit = _terms(count[1]) if count else []
+    # Require a number tied to the count noun. A numbered reference elsewhere
+    # in the paragraph is not evidence of the requested quantity.
+    counted = None
+    if unit and "how many" in prompt and unit[-1] not in {"more", "time", "times"}:
+        noun = re.escape(unit[-1])
+        counted = re.compile(
+            rf"{QUANTITY}(?:[ -]+[\w-]+){{0,3}}[ -]+{noun}s?\b"
+            rf"|\b{noun}s? (?:is|was|were|of|=|totaled?|numbered) {QUANTITY}",
+            re.I,
+        )
     # Preserve modifiers too. "Medical images" and "images" are different test sets.
-    scope = re.search(r" (?:on|among|during|in|for) ([\w ]+)$", prompt) if numeric else None
+    scope = (
+        re.search(r" (?:on|among|during|in|for) ([\w ]+)$", prompt)
+        if numeric
+        else re.search(r" during ([\w ]+)$", prompt)
+    )
     qualifiers = set(_terms(scope[1])) - {"training", "test", "set", "task"} if scope else set()
+    property_head = re.match(
+        r"what (?:is |was |were )?(?:the )?(\w+(?: \w+)?) "
+        r"(?:concentration|content|level|amount|density|temperature|rate|emissions)\b",
+        prompt,
+    )
+    if property_head:
+        qualifiers.update(_terms(property_head[1]))
     cause = re.match(r"what (?:caused|produced|generated|led to|gave rise to) ", prompt)
     property_match = re.search(
         r"\b(?:price|costs?|pricing|revenue|budget|temperature|latency|median|electricity|"
@@ -350,6 +374,8 @@ def _constraints(prompt, question):
             text,
             re.I,
         ):
+            return False
+        if counted and not counted.search(text):
             return False
         if numeric and not NUMBER.search(text):
             return False
@@ -390,6 +416,23 @@ def _rank(index, pages, question, previous):
     query = f"{topic} {previous}" if follow else topic
     names, accepts = _constraints(prompt, topic)
     terms = _terms(prompt)
+    # A method named in the title need not be repeated in every sentence.
+    # Keep hard name checks for numbers, comparisons, and distinct versions.
+    if not MEASUREMENT.search(prompt) and not re.search(r"\b(?:compare|than|versus|vs)\b", prompt):
+        heading = set(tokens(" ".join(pages[0]["text"].splitlines()[:2]))) if pages else set()
+        names -= {w for w in heading if w.isalpha() and len(w) > 2}
+    # PDFs sometimes join adjacent parts of model names (including subscripts).
+    # Allow those specific joins without accepting a different version number.
+    required_names = []
+    for name in sorted(names):
+        variants = {name}
+        for other in names - {name}:
+            for pair in ((name, other), (other, name)):
+                if " ".join(pair) in topic.lower():
+                    variants.add("".join(pair))
+        pattern = "|".join(re.escape(part) for part in sorted(variants))
+        required_names.append(re.compile(rf"\b(?:{pattern})\b", re.I))
+    plural = re.search(r"^(?:which|what) \w{3,}s\b", prompt)
     pairs = set(zip(terms, terms[1:]))
     listing = re.search(
         r"\b(?:sizes|variants|versions|types|kinds|categories|stages|steps)\b", prompt
@@ -405,11 +448,15 @@ def _rank(index, pages, question, previous):
         t = readable(s.text)
         words = _terms(t)
         context = pages[s.page_number - 1]["text"][max(0, s.char_start - 650) : s.char_end].lower()
-        if any(name not in context and name not in t.lower() for name in names):
+        if any(not name.search(context) and not name.search(t) for name in required_names):
             continue
         if not accepts(t, words, context) or not supports_question(topic, t):
             continue
-        if len(re.findall(r"\d+\.\d+", t)) >= 6 or re.search(r"(?i)\bwe thank\b", t):
+        if len(re.findall(r"\d+\.\d+", t)) >= 6 or re.search(
+            r"(?i)\bwe thank\b|^[A-Z]\d+: |"
+            r"^(?:\d+ )?(?:extended data )?(?:fig(?:ure)?\.?|table) \d+",
+            t,
+        ):
             continue
         counts.update(set(words))
         rows.append((s, t, words))
@@ -431,6 +478,23 @@ def _rank(index, pages, question, previous):
         score = 0.65 * overlap + 0.17 * phrase + 0.08 * local
         # Give credit for answering the requested relation. A comparison with
         # a training corpus is not evidence that the corpus was actually used.
+        if "published" in terms:
+            if "published" not in words:
+                continue
+            if "originally" in terms and "originally" in words:
+                score += 0.30
+        if plural and "and" in tokens(t):
+            score += 0.22
+        if "designed to" in prompt or "purpose of" in prompt:
+            if re.search(r"(?i)\b(?:designed|purpose|aim|propose|introduce|intended)\b", t):
+                score += 0.3
+        if prompt.startswith(("which ", "what ")) and "data" in terms:
+            if re.search(
+                r"(?i)\b(?:data ?set|data (?:from|source)|corpus|collect\w*|gather\w*)\b", t
+            ):
+                score += 0.32
+            if re.search(r"(?i)\b(?:should|might|future|possible)\b", t):
+                score -= 0.20
         if "dataset" in terms and re.search(
             r"(?i)\b(?:train(?:ed|ing)? on|we (?:used?|collect\w+)|(?:corpus|dataset) consists)\b",
             t,
@@ -453,6 +517,8 @@ def _rank(index, pages, question, previous):
         if re.search(r"(?i)\b(?:see|shown in) (?:figure|table)|\bcontribut(?:ed|ions)", t):
             score -= 0.25
         candidates.append((score, s, t, overlap))
+    if not candidates:
+        return []
     candidates.sort(key=lambda row: -row[0])
     candidates = candidates[:24]
     vectors = index.encoder.encode([topic, query] + [row[2] for row in candidates])
@@ -462,7 +528,7 @@ def _rank(index, pages, question, previous):
     ranked = []
     for i, (score, s, t, overlap) in enumerate(candidates):
         meaning = 0.8 * similarity[i] + 0.2 * contextual[i]
-        if meaning < 0.27 and overlap < 0.7:
+        if meaning < 0.27 and overlap < 0.7 and score < 0.80:
             continue
         # Allow semantic paraphrases in small passages without forcing literal overlap.
         if not overlap and not follow and meaning < (0.33 if len(rows) <= 6 else 0.5):
