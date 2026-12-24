@@ -122,3 +122,21 @@ def test_pdf_can_join_two_parts_of_a_name():
     text = "In this experiment ArcMax ran for 34 hours."
     assert ask("How long did Arc Max run?", text)
     assert not ask("How long did Arc Pro run?", text)
+
+
+def test_conditional_when_is_not_a_date():
+    text = "A track is considered complete if every waypoint has a timestamp."
+    assert ask("When is a track considered complete?", text)
+    assert not ask("What years did the track survey cover?", text)
+
+
+def test_do_not_report_elapsed_time_for_another_input_size():
+    text = "It took an hour to process 8 million rows."
+    assert ask("How long did it take to process 8 million rows?", text)
+    assert not ask("How long did it take to process 3 million rows?", text)
+
+
+def test_types_are_not_observation_counts():
+    text = "The survey included four types of acoustic recordings."
+    assert not ask("How many acoustic recordings were included?", text)
+    assert ask("How many types of acoustic recordings were included?", text)

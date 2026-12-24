@@ -252,12 +252,13 @@ def supports_question(question, evidence):
 QUANTITY = r"\b(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten)\b"
 NUMBER = re.compile(QUANTITY, re.I)
 TIME = re.compile(
-    QUANTITY + r"[ -]?(?:milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|ms)\b",
+    rf"(?:{QUANTITY}|\ban?)"
+    + r"[ -]?(?:milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|ms)\b",
     re.I,
 )
 MEASUREMENT = re.compile(
     r"\b(?:how (?:many|much|long|deep|far|large|old|fast)|accuracy|percentage|"
-    r"score|ratio|coefficient|error rate|frequency range|temperature|latency|duration|"
+    r"score|ratio|coefficient|error rate|frame rate|frequency range|temperature|latency|duration|"
     r"electricity|power consumption|emissions|median|mean age)\b"
 )
 # Keep this vocabulary small. A term match is a ranking hint, never a factual answer.
@@ -313,7 +314,15 @@ def _constraints(prompt, question):
             if w.lower() not in FILLER and (m.start() or not w.istitle()):
                 names.add(w.lower())
     duration = re.search(r"\bhow long\b|\b(?:duration|elapsed time|training time)\b", prompt)
-    date = re.search(r"^(?:when|what year|what date|in (?:which|what) year)\b", prompt)
+    condition = re.match(r"when (?:is|are|can|should|does|do)\b", prompt)
+    date = not condition and re.search(
+        r"^(?:when|what years?|what date|in (?:which|what) years?)\b", prompt
+    )
+    # Keep the quantity the user specifies separate from the one they ask for.
+    # A duration for a different dataset size cannot answer this question.
+    given_sizes = re.findall(
+        r"\b\d+(?:[.,]\d+)*\s+(?:thousand|million|billion|trillion)\b", question.lower()
+    )
     numeric = MEASUREMENT.search(prompt) and not prompt.startswith(("why ", "how did ", "how do "))
     count = re.search(
         r"\bhow (?:many|much) ((?:\w+ ){0,3}?\w+)"
@@ -375,8 +384,15 @@ def _constraints(prompt, question):
             re.I,
         ):
             return False
-        if counted and not counted.search(text):
+        if any(size not in text.lower() for size in given_sizes):
             return False
+        match = counted.search(text) if counted else None
+        if counted and not match:
+            return False
+        if match and not re.search(r"\b(?:types?|kinds?|groups?|sets?) of\b", prompt):
+            # A number of categories does not give the number of observations.
+            if re.search(r"\b(?:types?|kinds?|groups?|sets?) of\b", match[0], re.I):
+                return False
         if numeric and not NUMBER.search(text):
             return False
         if measure == "error rate" and not re.search(
@@ -496,16 +512,22 @@ def _rank(index, pages, question, previous):
             if re.search(r"(?i)\b(?:should|might|future|possible)\b", t):
                 score -= 0.20
         if "dataset" in terms and re.search(
-            r"(?i)\b(?:train(?:ed|ing)? on|we (?:used?|collect\w+)|(?:corpus|dataset) consists)\b",
+            r"(?i)\b(?:train(?:ed|ing)? on|we (?:have )?(?:used?|collect\w+)|"
+            r"(?:corpus|dataset) consists)\b",
             t,
         ):
             score += 0.30
+            # A statement about unnamed datasets does not identify one.
+            if re.search(r"(?i)\b(?:various|several|multiple|different) (?:corpora|datasets)\b", t):
+                score -= 0.35
         if "training" in terms and "tuning" not in terms and re.search("fine[ -]?tun", t, re.I):
             score -= 0.38
         if "measure" in terms and re.search(
             r"(?i)\b(?:sampl(?:e|ed|ing)|query|record(?:ed)?|measur(?:e|ed))\b", t
         ):
             score += 0.22
+        if prompt.startswith("when ") and re.search(r"\b(?:if|whenever|when)\b", t, re.I):
+            score += 0.18
         if listing and listing[0] in t.lower() and ":" in t:
             score += 0.7
         if prompt.startswith("why ") and re.search(
