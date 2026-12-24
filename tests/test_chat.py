@@ -269,3 +269,71 @@ def test_passage_reader_only_has_the_selected_words(client):
         "/api/passage", json={"text": text, "question": "How long did training take?"}
     )
     assert "12 hours" in result.json()["lines"][0]["text"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Hey, can you explain this paper to me in simple terms?",
+        "What problem are the authors trying to solve?",
+        "Give me the key takeaways in bullet points.",
+        "What should I remember from this paper?",
+    ],
+)
+def test_casual_overview_questions_keep_the_subject(question):
+    assert "RiverWatch" in overview_reply(REPORT, question, "")[0]["text"]
+    assert overview_reply(REPORT, "Can you explain how the sensor failed to me?", "") is None
+
+
+def test_casual_research_questions_keep_scopes_separate():
+    report = {
+        **REPORT,
+        "pages": [
+            {
+                "page_number": 1,
+                "text": (
+                    "Abstract\nWe study changes in water quality in city reservoirs.\n"
+                    "The major limitation of previous studies is their short duration.\n"
+                    "Methods\nWe tested the sensor on 300 samples from three reservoirs.\n"
+                    "Results\nWe found that pollution increased in all three reservoirs."
+                ),
+            }
+        ],
+    }
+    assert "300 samples" in overview_reply(report, "How did they test their idea?", "")[0]["text"]
+    assert "increased" in overview_reply(report, "So what did they actually find?", "")[0]["text"]
+    assert overview_reply(report, "What are the limitations of this paper?", "") == []
+    assert overview_reply(report, "What did they find about the capital?", "") is None
+
+
+def test_context_followups_require_intact_precise_evidence(client):
+    start = "Training used the City corpus and the Coast corpus."
+    next_line = "The Coast corpus excludes all tables and diagrams."
+    page = f"{start} {next_line}\n\nThe Coast is also a newspaper."
+    temp = {"temporary": {"filename": "paper.pdf", "pages": [page]}}
+    ref = dict(page_number=1, char_start=0, char_end=len(start))
+
+    def follow(question, anchor):
+        return client.post(
+            "/api/chat", json={**temp, "question": question, "anchors": [anchor]}
+        ).json()
+
+    assert follow("Which page?", ref)["lines"][0]["text"] == start
+    assert follow("Tell me more", ref)["lines"][0]["text"] == next_line
+    assert not follow(
+        "More", {**ref, "char_start": len(start) + 1, "char_end": len(start) + 1 + len(next_line)}
+    )["lines"]
+    assert not follow("Where does the paper say that?", {**ref, "char_start": 1})["lines"]
+
+
+def test_plain_explanation_retains_quantities_and_citation():
+    from citeflow.conversation import simpler_reply
+
+    original = "For the training corpus we use News (500 articles) and Books (200 novels)."
+    evidence = {"text": original, "page_number": 4, "char_start": 0, "char_end": len(original)}
+    result = simpler_reply([{"text": original, "source": evidence}])
+    assert (
+        result[0]["text"]
+        == "The researchers used News (500 articles) and Books (200 novels) for training."
+    )
+    assert result[0]["source"] == evidence

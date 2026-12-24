@@ -7,7 +7,7 @@ from collections import Counter
 import numpy as np
 
 from citeflow.answer import locate
-from citeflow.brief import CUES
+from citeflow.brief import CUES, reading_point
 from citeflow.paper_text import STOP, line, readable, sentences
 from citeflow.retrieval import tokens
 from citeflow.summary import summarize
@@ -22,6 +22,9 @@ OVERVIEW = re.compile(
     rf"(?:explain|summari[sz]e|describe|sum up|tell me about)(?: (?:{DOCUMENT}))?|"
     rf"(?:what (?:is|s|are) |give me |show me |tell me |list )?"
     rf"(?:(?:the|a) )?(?:brief |short )?{TOPIC}(?: (?:of|in|from) (?:{DOCUMENT}))?|"
+    r"what (?:should i (?:remember|take away) from|can i learn from) (?:this|the) (?:paper|study)|"
+    r"what (?:problem|question) (?:are|were) (?:they|the authors|the researchers) "
+    r"(?:trying|aiming) to (?:address|tackle|solve|answer)|"
     r"what (?:problem|question) (?:does|did) (?:this|it|this paper|the paper) "
     r"(?:address|tackle|solve|answer)|what(?: s| is) the point|tldr|tl dr|eli5)"
 )
@@ -34,10 +37,13 @@ IGNORED = STOP | set(
 
 def normalize(question: str):
     text = " ".join(tokens(question))
-    text = re.sub(r"^(?:please |can you |could you )+", "", text)
+    text = re.sub(
+        r"^(?:hey |hi |hello |so |ok |okay |please |can you |could you |would you )+", "", text
+    )
     return re.sub(
-        r" (?:please|in (?:simple|plain|simpler) (?:terms|language|english|words)|"
-        r"like i(?: m| am)? [0-9]+|for (?:me|a beginner))$",
+        r"(?: (?:please|to me|in (?:bullet points?|bullets|a nutshell)|"
+        r"in (?:simple|plain|simpler) (?:terms|language|english|words)|"
+        r"like i(?: m| am)? [0-9]+|for (?:me|a beginner)))+$",
         "",
         text,
     )
@@ -54,14 +60,18 @@ SECTION_QUESTIONS = {
     "results": (
         r"what (?:was|is|were|are|s) (?:the )?(?:main |key |biggest )?"
         r"(?:findings?|results?|outcomes?|takeaways?)|"
-        r"what did (?:they|the authors|the study) find"
+        r"what did (?:they|the authors|the study|the researchers) (?:actually )?"
+        r"(?:find|discover|find out|conclude)|what (?:were|are) the (?:main |key )?"
+        r"(?:findings|results) of (?:this|the) (?:paper|study)"
     ),
     "limits": (
         r"(?:what (?:are|were) (?:the |its |this study s )?|any |are there any )?"
-        r"(?:limitations|weaknesses|caveats|limitations of (?:this|the) study)"
+        r"(?:limitations|weaknesses|caveats|drawbacks)(?: of (?:this|the) (?:paper|study))?"
     ),
-    "use": r"what (?:could|can) i use (?:it|this) for|what can (?:it|this) do",
-    "discussion": r"why (?:do these findings|does (?:that|this|it)) matter",
+    "use": r"what (?:could|can) (?:i|we) use (?:it|this) for|what can (?:it|this) do|"
+    r"how (?:can|could) (?:i|we) use (?:this|it)|what are the (?:practical )?applications",
+    "discussion": r"why (?:do these findings|does (?:that|this|it)) matter|"
+    r"why (?:is|was) (?:this|it|that|this study|this paper) important|so what",
 }
 
 
@@ -118,7 +128,51 @@ def targeted_answer(report, prompt):
     return [] if metric else None
 
 
+TEST_DESIGN = re.compile(
+    r"how (?:did (?:the authors|the researchers|they) (?:test|evaluate|validate) "
+    r"(?:it|this|(?:the|their) (?:idea|method|approach|model|hypothesis))|"
+    r"(?:was|were) (?:this|it|the model|the results) (?:tested|evaluated|validated))"
+)
+
+
+def _evaluation_design(pages):
+    """Prefer what the authors actually evaluated to general discussion of a method."""
+    evidence = []
+    for sentence in sentences(pages):
+        text = readable(sentence.text)
+        if not 35 <= len(text) <= 330 or not text.endswith("."):
+            continue
+        if not re.search(
+            r"\b(?:we|the authors|the researchers) (?:also |further )?"
+            r"(?:test(?:ed)?|evaluat(?:e|ed)|validat(?:e|ed)|compar(?:e|ed)|"
+            r"(?:conduct|run|perform|performed|conducted) [^.]{0,40}experiments?)\b",
+            text,
+            re.I,
+        ):
+            continue
+        if re.search(r"\b(?:future|plan to|appendix|et al\.|figure \d|table \d)", text, re.I):
+            continue
+        score = int(bool(re.search(r"\b(?:on|against|using|across|with)\b", text, re.I)))
+        score += 2 * bool(
+            re.search(
+                r"\b(?:datasets?|tests?|benchmarks?|participants?|subjects?|trials?|tasks?|"
+                r"experiments?|controls?|samples?|patients?)\b",
+                text,
+                re.I,
+            )
+        )
+        if score:
+            evidence.append((score, sentence))
+    if not evidence:
+        return []
+    result = line(max(evidence, key=lambda pair: pair[0])[1])
+    result["text"] = reading_point(result["text"].removeprefix("In this section, "))
+    return [result]
+
+
 def section_answer(report, prompt):
+    if TEST_DESIGN.fullmatch(prompt):
+        return _evaluation_design(report["pages"])
     target = next(
         (key for key, pattern in SECTION_QUESTIONS.items() if re.fullmatch(pattern, prompt)),
         None,
@@ -128,6 +182,19 @@ def section_answer(report, prompt):
     brief = summarize(report)
     for section in brief["sections"]:
         if section["kind"] == target:
+            # A limitation of earlier work is not automatically a limitation of this paper.
+            if target == "limits":
+                return [
+                    item
+                    for item in section["lines"]
+                    if not re.search(
+                        r"\b(?:previous|prior|past|earlier|standard|traditional|existing) "
+                        r"(?:[\w-]+ ){0,2}(?:work|systems?|research|models?|methods?|studies|"
+                        r"approaches|techniques)\b",
+                        item["text"],
+                        re.I,
+                    )
+                ]
             return section["lines"]
     # A one-sentence result may already have been chosen as the lead.
     lead = brief["overview"]
@@ -165,6 +232,9 @@ def overview_reply(report, question, previous):
         return [brief["overview"]]
     if follow:
         return brief["points"][1:]
+    if ("takeaway" in prompt or "remember" in prompt or "take away" in prompt) and not follow:
+        results = next((s["lines"] for s in brief["sections"] if s["kind"] == "results"), [])
+        return [brief["overview"], *(results or brief["points"])[:2]]
     if "key " in prompt and brief["points"]:
         return brief["points"]
     for section in brief["sections"]:

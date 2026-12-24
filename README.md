@@ -12,7 +12,7 @@
 
 ## Try it locally
 
-From this checkout, start Docker Compose. The first build downloads the pinned dependencies and about 116 MiB of model files.
+From this checkout, start Docker Compose. The first build downloads the pinned dependencies and about 138 MiB of model files.
 
 ```sh
 docker compose up --build -d
@@ -25,7 +25,8 @@ Open [CiteFlow](http://localhost:7860) and choose **Hierarchical density based c
 Search for a topic such as “Bayesian statistics” or open a text-based PDF up to 50 MiB. Temporary papers can have up to 500 pages and 1,000,000 extracted characters.
 
 - **Summary** groups evidence by the research question, methods, findings, applications and limitations when the paper supports them. Open a page link for the passage and the original page. For papers with at least 12 pages, **Detailed guide** opens a second reading path when enough passages are available. Expand one section or all of them, switch between serif and sans serif, or enter an original page number to inspect figures, tables and appendices before citing. Text extraction can miss details. Key terms come from a small editorial glossary.
-- **Ask** suggests questions based on the sections it finds. Ask a follow-up about a list of options or a technical term. Page links open the original evidence. Glossary entries cite examples of usage. **Open Google Scholar Labs** opens a separate tab for finding other papers without passing along your question or document. It can miss a fact or choose a related sentence that does not answer the question.
+- **Ask** about a finding, measurement or term. Try “Give me the key takeaways in bullet points” or “How did they test their idea?” On a specific answer, try “Tell me more” for nearby context or “Where does it say that?” for the source text. Check page links before quoting. Ask can miss facts and return a related sentence that does not answer the question.
+- **Find related passages** checks up to twelve more candidate passages and shows up to three matches with page links. The model runs on the CiteFlow server only when you ask for this search. Running the app locally with Docker keeps this processing on your machine. **Open Google Scholar Labs** opens a separate tab without passing along your question or paper.
 - **Read & highlight** opens a selectable PDF page. Drag across a sentence and choose **Explain simply**, **Define terms**, **Ask**, **Save** or **Copy citation**. The same tools are available on a cited passage. Text view reflows the page. CiteFlow looks for explicit definitions and matching acronym expansions in the open page and the extracted pages of the current upload. It distinguishes source material from the general glossary. Phrase rules and simple percentage comparisons have limited coverage. With Local AI enabled in Ask, an open reader can also try an on-device rewrite. If a selection is hard to interpret, try a complete sentence. Ask here is restricted to the selected text.
 - **Notes** opens a writing area alongside the summary or PDF. Insert a selection and its citation, give the note a title or color, and pin it. **Notebook → My notes** lets you write independently of a paper, search your writing, copy it or download a Markdown file for Obsidian or Notion. There is no third-party sync.
 - **Notebook → Saved passages** saves the original quote, source title, page, available citation metadata and any answer you bookmarked. Add a note and comma-separated tags, search across papers, or export the visible results as Markdown. Reopen the source from the library or choose the original upload again. The browser verifies a reselected file by its SHA-256 fingerprint before opening it.
@@ -51,13 +52,15 @@ Local Docker Compose saves imported papers in PostgreSQL across restarts. The st
 | Verify | Match generated text to a source substring and recover its exact offsets | Cited passage and original PDF page with a best-effort highlight |
 | Serve | FastAPI, PostgreSQL, React and TypeScript in a single app plus a database | Library, research desk, evaluation panel and API |
 
-The semantic encoder and generative reader use pretrained weights. The code implements scoring, rank fusion, pooling, decoding, evidence checks and evaluation locally. [Code and mathematics walkthrough](docs/system-guide.md)
+The semantic encoder, passage reranker and generative reader use pretrained weights. The code implements scoring, rank fusion, pooling, decoding, evidence checks and evaluation locally. [Code and mathematics walkthrough](docs/system-guide.md)
 
 ## Measured results
 
 ### Ask about one paper
 
 **Use Ask to find evidence and check the page before citing it.** On a sample of 60 externally authored QASPER questions across 55 papers, the first pass gave complete supported answers on 3 of 56 answerable questions. After reviewing failures and making changes, the same set yielded 5 of 56. Many questions require lists, multiple passages or tables. The retest is a regression check.
+
+In a separate passage search test on 60 other QASPER papers, a reference passage appeared in the top three for 29 questions after reranking and 24 with BM25 alone. First place went from 14 matches to 13. We kept the extra search optional. These counts measure evidence retrieval only.
 
 A separate audit used 112 project-written questions on 16 real PDFs. On the last four new PDFs, the first pass answered 14/20 factual questions and correctly declined 7/8 unsupported questions. [See the audit, per-question verdicts and reproduction steps](evaluation/reader/README.md).
 

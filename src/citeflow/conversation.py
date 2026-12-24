@@ -5,7 +5,7 @@ from dataclasses import asdict
 from itertools import chain
 
 from citeflow.brief import GLOSSARY
-from citeflow.paper_text import line, readable, sentences
+from citeflow.paper_text import STOP, line, readable, sentences
 from citeflow.retrieval import tokens
 
 SIMPLER = re.compile(
@@ -27,6 +27,13 @@ TERMS = {
         "For example, a word can use the words around it to help determine its meaning."
     ),
     "fine tuning": "Fine-tuning means training an existing model further for a particular task.",
+    "ablation": (
+        "An ablation test removes or changes part of a system to see how much that part matters."
+    ),
+    "corpus": "A corpus is a collection of texts used for study or training.",
+    "pre training": (
+        "Pre-training is the first stage of learning from data, before adapting to a specific task."
+    ),
     "zero shot": "Zero-shot means trying a task without first seeing worked examples of that task.",
 }
 DURATION = re.compile(r"\b[\d,.]+ (?:hours?|minutes?|days?|seconds?|weeks?|months?|years?)\b", re.I)
@@ -215,6 +222,39 @@ def _match_definition(term, sources):
     return None
 
 
+SOURCE_REQUEST = re.compile(
+    r"(?:where (?:does (?:it|the paper) say (?:that|this)|did you (?:find|get) (?:this|that))"
+    r"|(?:show me |give me )?(?:the |your )?(?:source|citation|evidence)(?: for (?:that|this))?"
+    r"|(?:on )?(?:which|what) page(?: is (?:that|this)(?: on)?)?)"
+)
+
+
+def cited_context(pages, anchors, *, next_sentence):
+    """Resolve a source request or continue the last answer within the same paragraph."""
+    prior = _prior(pages, anchors)
+    if not next_sentence:
+        return [{"source": asdict(s), "text": " ".join(s.text.split())} for s in prior]
+    if not prior:
+        return []
+    # A second search on a generic follow-up often jumps to an unrelated experiment.
+    # Require both adjacency and a topical link to a complete previous sentence.
+    previous = None
+    for item in sentences(pages, include_appendix=True):
+        if previous in prior and item not in prior and item.page_number == previous.page_number:
+            gap = pages[item.page_number - 1]["text"][previous.char_end : item.char_start]
+            shared = (set(tokens(previous.text)) & set(tokens(item.text))) - STOP
+            if (
+                not gap.strip()
+                and not re.search(r"\n\s*\n", gap)
+                and any(len(t) > 3 for t in shared)
+                and item.text.endswith((".", "!", "?"))
+                and len(item.text) <= 420
+            ):
+                return [line(item)]
+        previous = item
+    return []
+
+
 def direct_reply(pages, prompt, anchors):
     """Resolve explicit follow-ups and questions with strong structural evidence."""
     acronym = re.fullmatch(
@@ -291,6 +331,33 @@ def direct_reply(pages, prompt, anchors):
 
 
 def _simplify_again(text):
+    text = re.sub(
+        r"^For (?:the )?(pre-training|training|testing|validation) (?:corpus|data|dataset),? "
+        r"(?:we|the authors) (?:use|used) (.+)\.$",
+        r"The researchers used \2 for \1.",
+        text,
+        flags=re.I,
+    )
+    text = re.sub(
+        r"^(?:We|The authors|The researchers) (?:perform|performed|conduct|conducted) "
+        r"ablation (?:experiments|studies) (?:on|over) (.+?) to (?:better )?understand "
+        r"their relative importance\.$",
+        r"The researchers changed \1 to see which parts mattered most.",
+        text,
+    )
+    text = re.sub(
+        r"^The authors introduce (an? [^,]{2,55}) called ([\w-]+), "
+        r"which stands for (.+)\.$",
+        r"\2 is \1. Its name stands for \3.",
+        text,
+    )
+    text = re.sub(
+        r"^The authors evaluate the performance of (.+?) on ",
+        r"The researchers tested \1 on ",
+        text,
+    )
+    text = text.replace("a number of facets of ", "several parts of ")
+
     # Keep what was measured and the denominator when shortening a result.
     text = re.sub(
         r"^(.+?) set a new best score on (\d+) of (\d+) tests in the paper\.$",
