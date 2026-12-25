@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  BookOpen,
   ChevronRight,
   LoaderCircle,
   Settings2,
@@ -15,6 +16,7 @@ type Turn = {
   question: string;
   lines: ReadingLine[];
   tablePage?: number;
+  context?: "source" | "next";
   simpler?: ReadingLine[];
   rewrite?: ReadingLine;
 };
@@ -35,20 +37,137 @@ export function ScholarLink() {
   );
 }
 
+function scopeFor(paper: PaperProps["paper"]) {
+  return paper.temporary
+    ? {
+        temporary: {
+          filename: paper.doc.filename,
+          pages: paper.temporary.pages,
+        },
+      }
+    : { document_id: paper.doc.document_id };
+}
+
+// Further reading is separate from the answer and never enters follow-up history.
+function Evidence({
+  paper,
+  question,
+  inspect,
+}: PaperProps & { question: string }) {
+  const [lines, setLines] = useState<ReadingLine[]>();
+  const [shown, setShown] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState("");
+  const job = useRef<AbortController | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => () => job.current?.abort(), []);
+
+  async function toggle() {
+    if (searching) {
+      job.current?.abort();
+      setSearching(false);
+      return;
+    }
+    if (lines) {
+      setShown(!shown);
+      return;
+    }
+    const controller = new AbortController();
+    job.current = controller;
+    setSearching(true);
+    setError("");
+    try {
+      const results = await request<{ lines: ReadingLine[] }>("/api/evidence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...scopeFor(paper), question }),
+        signal: controller.signal,
+      });
+      controller.signal.throwIfAborted();
+      setLines(results.lines);
+      setShown(true);
+    } catch (e) {
+      if (!controller.signal.aborted) setError(message(e));
+    } finally {
+      if (job.current === controller && !controller.signal.aborted)
+        setSearching(false);
+    }
+  }
+
+  useEffect(() => {
+    if (shown) panel.current?.scrollIntoView({ block: "nearest" });
+  }, [shown]);
+
+  return (
+    <div className="evidence" ref={panel}>
+      <button
+        className="evidence-toggle"
+        aria-expanded={shown}
+        onClick={() => void toggle()}
+      >
+        {searching ? <LoaderCircle className="spin" /> : <BookOpen />}
+        {searching
+          ? "Searching the paper… Stop"
+          : shown
+            ? "Hide related passages"
+            : lines
+              ? "Show related passages"
+              : "Find related passages"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {shown && lines && (
+        <div className="evidence-list">
+          <div role="status">
+            {lines.length
+              ? "Open a passage to read it in context, highlight it or take a note."
+              : "No close matches. Try the paper’s own wording in Search."}
+          </div>
+          {lines.map(({ source, text }) => (
+            <button
+              key={source.page_number + "-" + source.char_start}
+              onClick={() =>
+                inspect({
+                  doc: paper.doc,
+                  temporary: paper.temporary,
+                  number: source.page_number,
+                  start: source.char_start,
+                  end: source.char_end,
+                })
+              }
+            >
+              <span className="evidence-page">p. {source.page_number}</span>
+              <span className="evidence-preview">{text}</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
   const [useOriginal, setOriginal] = useState(false);
+  const source = turn.context === "source";
   return (
     <article>
       <h2>{turn.question}</h2>
       <div className="speaker">
         <img src="/mark.svg" width={21} alt="" />
-        {turn.lines.some((line) => !line.glossary)
-          ? "CiteFlow · Suggested evidence"
-          : "CiteFlow"}
+        {source
+          ? "CiteFlow · Original text"
+          : turn.context === "next"
+            ? "CiteFlow · Nearby context"
+            : turn.lines.some((line) => !line.glossary)
+              ? "CiteFlow · Suggested evidence"
+              : "CiteFlow"}
       </div>
       {turn.lines.length ? (
         turn.lines.map((line, j) => (
-          <p key={j}>
+          <p
+            key={j}
+            className={turn.lines.length > 1 ? "answer-point" : undefined}
+          >
             {line.glossary && (
               <span className="term-tag">
                 Glossary · Page shows where the term appears
@@ -64,6 +183,13 @@ function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
             />
           </p>
         ))
+      ) : source ? (
+        <p>I need an earlier answer with a citation to show its source.</p>
+      ) : turn.context === "next" ? (
+        <p>
+          I couldn’t find another connected sentence there. Ask about a
+          specific term or open the last citation to read the full page.
+        </p>
       ) : turn.tablePage ? (
         <p>
           I found the scores in a table, but I can’t reliably match each score
@@ -95,6 +221,12 @@ function Reply({ turn, paper, inspect }: PaperProps & { turn: Turn }) {
           </button>
         </div>
       )}
+      {!turn.context &&
+        !/^(?:explain that more simply|tell me more|more|go on)$/i.test(
+          turn.question,
+        ) && (
+          <Evidence question={turn.question} paper={paper} inspect={inspect} />
+        )}
     </article>
   );
 }
@@ -226,24 +358,16 @@ export function Conversation({
     setQuery("");
     setError("");
     const previous = turns.at(-1);
-    const scope = paper.temporary
-      ? {
-          temporary: {
-            filename: paper.doc.filename,
-            pages: paper.temporary.pages,
-          },
-        }
-      : { document_id: paper.doc.document_id };
     let turn: Turn;
     try {
-      const { lines, simpler, tablePage } = await request<
-        Pick<Turn, "lines" | "simpler" | "tablePage">
+      const { lines, simpler, tablePage, context } = await request<
+        Pick<Turn, "lines" | "simpler" | "tablePage" | "context">
       >("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          ...scope,
+          ...scopeFor(paper),
           question,
           previous: previous?.lines.length ? previous.question : undefined,
           anchors: previous?.lines
@@ -256,7 +380,7 @@ export function Conversation({
         }),
       });
       controller.signal.throwIfAborted();
-      turn = { question, lines, simpler, tablePage };
+      turn = { question, lines, simpler, tablePage, context };
       setTurns((old) => [...old, turn]);
     } catch (e) {
       setQuery((draft) => draft || question);
@@ -270,6 +394,7 @@ export function Conversation({
     // lengthening them or asking a small model to choose a different option.
     if (
       enabled &&
+      !turn.context &&
       first &&
       !first.glossary &&
       !first.focus &&
@@ -302,7 +427,8 @@ export function Conversation({
       input.current?.focus({ preventScroll: true });
   }
   const busy = !!pending || writing;
-  const simpler = turns.at(-1)?.simpler;
+  const lastTurn = turns.at(-1);
+  const simpler = lastTurn?.simpler;
   return (
     <div className="query chat">
       <div aria-live="polite">
@@ -386,6 +512,14 @@ export function Conversation({
             <Settings2 size={15} />
             {status || (enabled ? "Local AI on" : "Local AI")}
           </button>
+          {!busy && lastTurn?.lines.length && lastTurn.context !== "source" ? (
+            <button
+              type="button"
+              onClick={() => void ask("Where does it say that?")}
+            >
+              Show source text
+            </button>
+          ) : null}
           {simpler?.length && !busy ? (
             <button
               type="button"
@@ -412,8 +546,8 @@ export function Conversation({
                   : enabled
                     ? "Qwen3 0.6B is running for this session. The browser couldn’t save it for later."
                     : "Optional download of about 407 MB, including Qwen3 0.6B from Hugging Face. The browser can cache the model for later."}{" "}
-              Rewriting runs on this device and can make mistakes. You can
-              always check the cited page.
+              Only the rewrite runs on this device. CiteFlow’s server still
+              processes the question and paper. Check the cited page for errors.
             </p>
             {status ? (
               <button type="button" onClick={() => download.current?.abort()}>

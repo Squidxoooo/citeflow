@@ -9,7 +9,20 @@ from urllib.request import urlopen
 
 MINILM = "sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 FLAN = "Xenova/flan-t5-small/resolve/311454e83bc784267fd7eef5940ee854144abbec"
+RANKER = "Xenova/ms-marco-MiniLM-L-6-v2/resolve/a09144355adeed5f58c8ed011d209bf8ee5a1fec"
 FILES = [
+    (
+        RANKER,
+        "tokenizer.json",
+        "reranker/tokenizer.json",
+        "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+    ),
+    (
+        RANKER,
+        "onnx/model_quantized.onnx",
+        "reranker/model.onnx",
+        "e9d8ebf845c413e981c175bfe49a3bfa9b3dcce2a3ba54875ee5df5a58639fbe",
+    ),
     (
         MINILM,
         "tokenizer.json",

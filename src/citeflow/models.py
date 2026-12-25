@@ -80,3 +80,27 @@ class FlanReader:
                 break
             sequence.append(token)
         return self.tokenizer.decode(sequence, skip_special_tokens=True).strip()
+
+
+class PassageReranker:
+    """Score each question and passage jointly with the CPU MS MARCO cross-encoder."""
+
+    def __init__(self):
+        root = model_path("reranker")
+        self.tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
+        self.tokenizer.enable_truncation(max_length=256)
+        self.tokenizer.enable_padding()
+        self.session = _session(root / "model.onnx")
+
+    def scores(self, question: str, passages: list[str]) -> list[float]:
+        scores = []
+        for start in range(0, len(passages), 4):
+            batch = [(question, text) for text in passages[start : start + 4]]
+            records = self.tokenizer.encode_batch(batch)
+            inputs = {
+                "input_ids": np.array([r.ids for r in records], dtype=np.int64),
+                "attention_mask": np.array([r.attention_mask for r in records], dtype=np.int64),
+                "token_type_ids": np.array([r.type_ids for r in records], dtype=np.int64),
+            }
+            scores.extend(self.session.run(["logits"], inputs)[0].flatten().tolist())
+        return scores

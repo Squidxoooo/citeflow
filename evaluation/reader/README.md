@@ -14,6 +14,17 @@ The external sample uses [QASPER](https://aclanthology.org/2021.naacl-main.365/)
 
 One additional question had conflicting annotations on answerability. It remains in [the review log](external-reviews.jsonl) as disputed. The first two runs got different questions right. The retest recovered a named baseline and a relative F1 result. It also declined more answerable questions. Retrieving lists, combining multiple passages and handling missing tables remain important weaknesses. No general improvement on unseen questions has been established.
 
+## Searching for additional evidence
+
+[The retrieval check](ranking.py) excludes all 55 papers in the answer audit. It takes one question from each of 60 other QASPER dev papers in SHA-256 order by question ID. It skips questions where any annotator marked the question unanswerable or where no reference paragraph has eight or more tokens. The same section text is available to both methods. A hit requires that a returned passage contain a reference paragraph or be contained in one after token normalization. For every returned passage, the script checks the offsets against the input block.
+
+| Method | Reference match in first result | Reference match in first three |
+| --- | ---: | ---: |
+| BM25 | 14/60 | 24/60 |
+| BM25 followed by MS MARCO MiniLM on up to 12 candidates | 13/60 | 29/60 |
+
+On this sample, reranking helped when readers can inspect several options. It did slightly worse at rank one. For that reason the extra search runs on request and leaves the main answer alone. These are passage matches, not complete answers. Partial paragraph matches can miss key facts. This test uses section text, so it does not measure PDF layout or extraction errors. Replaying it after adjusting the passage boundaries for PDF citations gave the same counts.
+
 ## Testing PDF uploads
 
 The [questions and reference facts](cases.json) cover 16 public arXiv papers. Google Scholar declined automated access. The files came directly from arXiv. Each paper has five answerable questions and two questions whose requested facts were judged absent. The reference pages are examples of where to check a fact. Other pages can support the same fact. Node runs the same PDF.js text extraction procedure as the browser upload path, including for small PDFs. This tests text-based temporary uploads through FastAPI, not the alternate server PDF parser or the full browser UI.
@@ -51,6 +62,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false MAL
 work=$(mktemp -d)
 curl -fLsS https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-train-dev-v0.3.tgz -o "$work/qa.tgz"
 tar -xOf "$work/qa.tgz" qasper-dev-v0.3.json > "$work/dev.json"
+uv run python evaluation/reader/ranking.py "$work/dev.json"
 uv run python evaluation/reader/external.py "$work/dev.json" > "$work/external.jsonl"
 python evaluation/reader/review.py --external --verify "$work/external.jsonl"
 ```

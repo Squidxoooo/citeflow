@@ -15,11 +15,19 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from citeflow.answer import answer
 from citeflow.bundled import BundledLibrary
-from citeflow.chat import answer_document, normalize, overview_reply, score_table
+from citeflow.chat import MORE, OVERVIEW, answer_document, normalize, overview_reply, score_table
 from citeflow.chunking import ChunkingError, page_windows
-from citeflow.conversation import SIMPLER, compose, direct_reply, simpler_reply
+from citeflow.conversation import (
+    SIMPLER,
+    SOURCE_REQUEST,
+    cited_context,
+    compose,
+    direct_reply,
+    simpler_reply,
+)
+from citeflow.evidence import find_evidence
 from citeflow.ingest import IngestionError, PaperLimit, ingest_stream, text_metadata
-from citeflow.models import FlanReader, MiniLM, low_memory
+from citeflow.models import FlanReader, MiniLM, PassageReranker, low_memory
 from citeflow.passages import explain_selection, selection_reply
 from citeflow.retrieval import Index, Method, Passage, shortlist
 from citeflow.store import Library
@@ -113,6 +121,7 @@ def create_app():
     cached = None
     encoder = None
     reader = None
+    reranker = None
     library = None
     mode = os.getenv("CITEFLOW_LIBRARY", "postgres")
     if mode not in {"postgres", "bundled"}:
@@ -313,28 +322,51 @@ def create_app():
             ]
         }
 
+    def paper_for(query: Question):
+        if query.temporary is None and query.document_id is None:
+            raise HTTPException(422, "Choose a document first.")
+        if query.temporary:
+            report = {
+                "document_id": "temporary",
+                "source_filename": query.temporary.filename,
+                "warnings": [],
+                "pages": [
+                    {"page_number": number, "text": text}
+                    for number, text in enumerate(query.temporary.pages, 1)
+                ],
+            }
+        else:
+            report = library.ingestion(query.document_id)
+            if report is None:
+                raise HTTPException(404, "Paper unavailable.")
+        return report
+
+    @app.post("/api/evidence")
+    def evidence(query: Question, response: Response):
+        nonlocal reranker
+        response.headers["Cache-Control"] = "no-store"
+        with generation:
+            pages = paper_for(query)["pages"]
+            if reranker is None:
+                reranker = PassageReranker()
+            return {"lines": find_evidence(pages, query.question, reranker)}
+
     @app.post("/api/chat")
     def chat(query: Chat, response: Response):
         nonlocal reader
         response.headers["Cache-Control"] = "no-store"
-        if query.temporary is None and query.document_id is None:
-            raise HTTPException(422, "Choose a document first.")
         with generation:
-            if query.temporary:
-                report = {
-                    "document_id": "temporary",
-                    "source_filename": query.temporary.filename,
-                    "warnings": [],
-                    "pages": [
-                        {"page_number": number, "text": text}
-                        for number, text in enumerate(query.temporary.pages, 1)
-                    ],
-                }
-            else:
-                report = library.ingestion(query.document_id)
-                if report is None:
-                    raise HTTPException(404, "Paper unavailable.")
+            report = paper_for(query)
             prompt = normalize(query.question)
+            source = SOURCE_REQUEST.fullmatch(prompt)
+            more = prompt in MORE and not OVERVIEW.fullmatch(normalize(query.previous))
+            if source or more:
+                lines = cited_context(report["pages"], query.anchors, next_sentence=not source)
+                return {
+                    "lines": lines if source else compose(lines, prompt),
+                    "abstained": not lines,
+                    "context": "source" if source else "next",
+                }
             table = score_table(report["pages"], query.question)
             if table:
                 return {"abstained": True, "lines": [], "tablePage": table}
